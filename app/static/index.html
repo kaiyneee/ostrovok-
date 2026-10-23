@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Штурман</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="logo">Штурман</div>
+    <div class="hint">Опишите поездку своими словами, остальное соберём вместе</div>
+  </header>
+
+  <main class="layout">
+    <section class="chat">
+      <div id="messages" class="messages"></div>
+      <form id="composer" class="composer">
+        <textarea id="input" rows="2" placeholder="Например: хочу к тёплому морю в ноябре, недорого, с ребёнком"></textarea>
+        <button type="submit">Отправить</button>
+      </form>
+    </section>
+
+    <aside class="plan">
+      <h2>План поездки</h2>
+      <div class="block">
+        <h3>Бриф</h3>
+        <dl id="brief" class="brief"><dd class="empty">Пока пусто</dd></dl>
+        <div id="assumptions" class="chips"></div>
+      </div>
+      <div class="block muted">
+        <h3>Варианты</h3>
+        <p>Появятся после подбора</p>
+      </div>
+      <div class="block muted">
+        <h3>Корзина</h3>
+        <p>Пусто</p>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

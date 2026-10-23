@@ -1,0 +1,23 @@
+services:
+  app:
+    build: .
+    # platform: linux/amd64  # раскомментировать, если что-то не собирается на Apple Silicon
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    env_file:
+      - path: .env.example
+        required: true
+      - path: .env
+        required: false
+    volumes:
+      - appdata:/app/var
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  appdata:
