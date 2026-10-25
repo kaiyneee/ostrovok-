@@ -37,4 +37,21 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
       - run: python eval/run.py --offline --output /tmp/domain-eval.json
+      - run: python eval/hotels.py --output /tmp/hotel-eval.json
       - run: node --check app/static/app.js
+
+  container:
+    needs: offline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f compose.cloud.yml config --quiet
+      - run: docker compose -f compose.cloud.yml run --rm --no-deps proxy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - run: docker compose -f compose.cloud.yml up -d --build --wait
+      - run: python3 scripts/smoke_deployment.py prepare --record /tmp/deployment-smoke.json
+      - run: docker compose -f compose.cloud.yml up -d --force-recreate --wait app
+      - run: python3 scripts/smoke_deployment.py verify --record /tmp/deployment-smoke.json
+      - if: always()
+        run: docker compose -f compose.cloud.yml logs --tail=100 app proxy
+      - if: always()
+        run: docker compose -f compose.cloud.yml down
