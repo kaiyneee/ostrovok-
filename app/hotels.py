@@ -73,7 +73,7 @@ class HotelOffer(BaseModel):
     provider: str = "local_catalog"
     currency: Literal["RUB"] = "RUB"
     price_breakdown: dict[str, Annotated[int, Field(ge=0, strict=True)]] = Field(default_factory=dict)
-    mandatory_fees_included: bool = True
+    mandatory_fees_included: bool = False
     nightly_room_rub: int | None = Field(default=None, ge=0)
     max_occupancy_per_room: int | None = Field(default=None, ge=1)
     max_adults_per_room: int | None = Field(default=None, ge=1)
@@ -93,7 +93,7 @@ class HotelOffer(BaseModel):
     refundable: bool | None = None
     free_cancellation_until: datetime | None = None
     cancellation_description: str = "Нет данных об отмене"
-    availability: Literal["available", "unavailable", "unknown"] = "available"
+    availability: Literal["available", "unavailable", "unknown"] = "unknown"
     description: str = ""
     check_in_time: str = "14:00"
     check_out_time: str = "12:00"
@@ -114,6 +114,12 @@ class HotelOffer(BaseModel):
             if value is not None and value.utcoffset() is None:
                 raise ValueError("Время предложения и отмены должно содержать часовой пояс")
         return self
+
+    @property
+    def effective_refundable(self) -> bool:
+        return self.refundable is True and (
+            self.free_cancellation_until is None or self.free_cancellation_until > datetime.now(timezone.utc)
+        )
 
 
 class HotelProvider(Protocol):
@@ -192,7 +198,7 @@ class HotelSelectionPolicy:
         if query.budget_per_night_rub and offer.total_rub / query.nights > query.budget_per_night_rub:
             rejects.append("Все комнаты и доплаты превышают бюджет за ночь")
 
-        refundable = offer.refundable is True and (not offer.free_cancellation_until or offer.free_cancellation_until > datetime.now(timezone.utc))
+        refundable = offer.effective_refundable
         matched = sorted(set(query.preferred_amenities) & known_amenities)
         components = {
             "price": round(-offer.total_rub / query.nights / 1000, 4),
@@ -289,7 +295,7 @@ class LocalCatalogHotelProvider:
                     offer_id=offer_id, hotel_id=hotel["id"], room_id=room_id, rate_id=rate_id,
                     destination=query.destination, hotel_name=hotel["name"], check_in=query.check_in, check_out=query.check_out,
                     adults=query.adults, children_ages=query.children_ages, rooms=rooms, total_rub=sum(price.values()),
-                    price_breakdown=price, nightly_room_rub=hotel["nightly_room_rub"],
+                    price_breakdown=price, nightly_room_rub=hotel["nightly_room_rub"], mandatory_fees_included=True, availability="available",
                     max_occupancy_per_room=hotel["max_occupancy"], max_adults_per_room=hotel["max_adults_per_room"],
                     occupancy_confirmed=guests <= rooms * hotel["max_occupancy"] and query.adults <= rooms * hotel["max_adults_per_room"],
                     children_allowed=hotel.get("children_allowed"), pet_friendly=hotel.get("pet_friendly"),

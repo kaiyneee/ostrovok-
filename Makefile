@@ -18,3 +18,4 @@ test:
 
 eval:
 	$(PYTHON) eval/run.py --offline
+	$(PYTHON) eval/hotels.py

@@ -13,6 +13,8 @@ from .travel import TOOL_DEFINITIONS, dispatch_tool
 
 TOOL_LABELS = {
     "update_brief": "Обновление условий поездки",
+    "search_hotels": "Подбор номера и тарифа",
+    "compare_hotels": "Сравнение отелей по вашим приоритетам",
     "search_trips": "Поиск и сравнение поездок",
     "compare_trips": "Сравнение по цене, дороге и условиям",
     "revise_trip": "Пересборка выбранной поездки",
@@ -22,7 +24,8 @@ TOOL_LABELS = {
     "post_booking_request": "Запрос после демопокупки",
 }
 
-SYSTEM_PROMPT = """Ты — Штурман, агент для планирования поездок. Отвечай по-русски, кратко и конкретно.
+SYSTEM_PROMPT = """Ты — Штурман, агент виртуального турагентства. Главная задача — помочь выбрать подходящий отель.
+Отвечай по-русски, кратко и конкретно.
 Работай с универсальными инструментами, а не с заготовленными ответами:
 1. Для первого запроса вызови update_brief. Если варианты уже найдены или поездка выбрана и пользователь
    меняет условия, вызови revise_trip с changes: только изменившиеся поля. Это пересоберёт план и покажет разницу.
@@ -33,10 +36,16 @@ SYSTEM_PROMPT = """Ты — Штурман, агент для планирова
    Дети: children_count и точные children_ages. Если возрастов не знают, спроси. Не выдумывай возраст.
    Питомцы: pets и pet_details=[{species:dog|cat,weight_kg:число}]; спроси вид и вес, если они неизвестны.
    'Тёплое море' -> warm_sea=true; 'на поезде' -> transport_mode=rail; 'без ступенек' -> accessible=true.
+   Приоритет отеля — hotel_priority: price, comfort, location, quiet или balanced. Явную границу расстояния
+   до центра передавай в max_hotel_distance_km. Не превращай пожелание тишины в доказанный факт об отеле.
    Жёсткие ограничения записывай в структурированные поля, настроение — в wishes.
-2. Если направление неизвестно, search_trips подберёт варианты. После первого update_brief вызови search_trips.
+2. Если человек ищет отель в конкретном городе, после update_brief вызови search_hotels.
+   Для подбора отеля НЕ нужны город выезда, перелёт и бюджет на всю поездку. Бюджета за ночь достаточно;
+   если бюджет не назван, можно показать первые варианты и помочь определиться. Сравни их через compare_hotels.
+   search_trips используй, если пользователь явно просит поездку вместе с дорогой или выбирает направление.
    revise_trip уже выполняет поиск и переносит совместимый выбор: после успешного revise_trip НЕ вызывай
-   search_trips заново. Сравни результат compare_trips и проверь сохранённый выбор check_trip.
+   поиск заново. Он сохраняет текущий режим отеля/поездки. Сравни результат compare_hotels для отелей,
+   compare_trips для комплекта с дорогой и проверь сохранённый выбор check_trip.
    Не задавай длинную анкету: максимум два необходимых уточнения за раз. Инструмент вернёт missing/ошибки.
    Предположения обязательно отражай в assumptions с field,value,why. Не подменяй ими явные требования.
    Не считай 'с ребёнком' согласием на новое жёсткое ограничение перелёта или трансфера.
@@ -45,8 +54,10 @@ SYSTEM_PROMPT = """Ты — Штурман, агент для планирова
    Погоду проверяй по weather.field_sources: воздух из Open-Meteo ERA5 — реальный исторический реанализ
    за2025год, НЕ прогноз и не гарантия будущей погоды. Температура воды в текущем наборе синтетическая.
    Если выдача пустая, объясни причину и предложи конкретное изменение условий. Ничего не ослабляй молча.
-4. Вызови compare_trips, затем сравни 2–3 варианта по приоритетам пользователя,
+4. Вызови compare_hotels или compare_trips, затем сравни 2–3 варианта по приоритетам пользователя,
    объясни компромиссы и полную стоимость на всех. Помоги выбрать, а не просто перечисляй выдачу.
+   Для отеля объясняй цену всего проживания, конкретный номер/тариф, отмену, подтверждённые удобства,
+   расположение и неизвестные данные. В варианте hotel_only нет включённого транспорта или трансфера.
    Если пользователь выбрал вариант, вызови select_trip с существующим option_id, затем check_trip.
    Покупка выполняется пользователем только кнопкой подтверждения в корзине. Не объявляй оплату по ответу чата.
 5. Ответ пользователю — 4–8 коротких строк: рекомендация, существенный компромисс и следующий шаг.
@@ -64,22 +75,26 @@ def conversation_window(history: list[dict], keep_turns=10) -> list[dict]:
     return history[starts[-keep_turns]:] if len(starts) > keep_turns else history
 
 
-def make_registry(state: TripState, provider=None) -> ToolRegistry:
+def make_registry(state: TripState, provider=None, hotel_provider=None) -> ToolRegistry:
     registry = ToolRegistry()
     for definition in TOOL_DEFINITIONS:
         name = definition["function"]["name"]
-        registry.register(definition, lambda args, tool_name=name: dispatch_tool(state, tool_name, args, provider=provider))
+        registry.register(definition, lambda args, tool_name=name: dispatch_tool(
+            state, tool_name, args, provider=provider, hotel_provider=hotel_provider))
     return registry
 
 
-async def handle_message(state: TripState, text: str, *, client=None, provider=None, config: Settings = settings):
+async def handle_message(state: TripState, text: str, *, client=None, provider=None, hotel_provider=None,
+                         config: Settings = settings):
     provider = provider or SyntheticCatalogProvider(config.data_dir + "/catalog.json")
     catalog = provider.load()
     context = {
         "today": datetime.now(ZoneInfo("Europe/Moscow")).date().isoformat(),
         "brief": state.brief.model_dump(mode="json"),
         "preferences": state.preferences,
-        "options": [{"id": option["id"], "destination": option["destination"], "total_rub": option["total_rub"]}
+        "options": [{"id": option["id"], "kind": option.get("kind", "trip"),
+                     "destination": option["destination"], "hotel": option["hotel"]["name"],
+                     "total_rub": option["total_rub"]}
                     for option in state.options],
         "selected": state.selected,
         "booking": state.booking,
@@ -93,10 +108,10 @@ async def handle_message(state: TripState, text: str, *, client=None, provider=N
                 *conversation_window(state.history)]
     runner = AgentRunner(client or OpenAICompatibleClient(config), max_steps=config.llm_max_steps,
                          session_budget_usd=config.llm_session_budget_usd)
-    result = await runner.run(messages, make_registry(state, provider), state.llm_usage)
+    result = await runner.run(messages, make_registry(state, provider, hotel_provider), state.llm_usage)
     for execution in result.tool_results:
         comparison = execution["result"]
-        if execution["name"] == "compare_trips" and comparison.get("ok"):
+        if execution["name"] in {"compare_trips", "compare_hotels"} and comparison.get("ok"):
             option_id = comparison.get("recommended_option_id")
             if any(option["id"] == option_id for option in state.options):
                 state.recommendation = {"option_id": option_id, "reason": comparison.get("recommendation_reason"),

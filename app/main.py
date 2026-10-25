@@ -36,7 +36,8 @@ class ActionIn(SessionIn):
     args: dict = Field(default_factory=dict)
 
 
-def create_app(*, database_path=None, client=None, catalog_provider=None, repository: SessionStore | None = None,
+def create_app(*, database_path=None, client=None, catalog_provider=None, hotel_provider=None,
+               repository: SessionStore | None = None,
                config: Settings = settings) -> FastAPI:
     app = FastAPI(title="Штурман", description="Travel tools on a reusable bounded agent runtime")
     store = repository
@@ -95,7 +96,8 @@ def create_app(*, database_path=None, client=None, catalog_provider=None, reposi
             had_options = bool(state.options)
             started = time.monotonic()
             try:
-                result = await handle_message(state, body.message.strip(), client=client, provider=catalog_provider, config=config)
+                result = await handle_message(state, body.message.strip(), client=client, provider=catalog_provider,
+                                              hotel_provider=hotel_provider, config=config)
             except (LLMNotConfigured, LLMResponseError, BudgetExceeded, httpx.HTTPError) as exc:
                 if isinstance(exc, LLMNotConfigured):
                     code, status, message = "model_not_configured", 503, "Модель не подключена. Задайте LLM_API_KEY в окружении сервера и перезапустите приложение."
@@ -122,7 +124,7 @@ def create_app(*, database_path=None, client=None, catalog_provider=None, reposi
         async with lock_for(sid):
             state = load(sid)
             previous_count = len(state.bookings)
-            result = perform_action(state, body.action, body.args, provider=catalog_provider)
+            result = perform_action(state, body.action, body.args, provider=catalog_provider, hotel_provider=hotel_provider)
             if not result.get("ok", True):
                 error = result.get("error") or {}
                 code = error.get("code", "invalid_action")

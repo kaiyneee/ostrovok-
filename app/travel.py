@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from pydantic import ValidationError
 
 from .catalog import CatalogProvider, SyntheticCatalogProvider
+from .hotels import HotelOffer, HotelPet, HotelProvider, HotelQuery, HotelSelectionPolicy, LocalCatalogHotelProvider
 from .state import Assumption, Brief, TripState
 from .weather import SnapshotWeatherProvider, WeatherProvider
 
@@ -39,9 +40,14 @@ TOOL_DEFINITIONS = [
     }},
     _tool("search_trips", "Найти совместимые демонстрационные поездки по текущему брифу. Вернёт полную стоимость, ограничения, стыковки и причины; без дат — явно обозначенную оценку.",
           {"limit": {"type": "integer", "minimum": 1, "maximum": 20}}),
+    _tool("search_hotels", "Подобрать только проживание в одном городе по текущему брифу. Город отправления и общий бюджет поездки не нужны; бюджет за ночь означает все комнаты и доплаты. Возвращает конкретные номера и тарифы, объяснение выбора и неизвестные условия.",
+          {"limit": {"type": "integer", "minimum": 1, "maximum": 20}}),
     _tool("compare_trips", "Сравнить до трёх уже найденных вариантов по прозрачным критериям. Не меняет выбор, ограничения или цену; объясняет доплату за комфорт.",
           {"option_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 3, "uniqueItems": True},
-           "priority": {"type": "string", "enum": ["budget", "comfort", "time", "balanced"]}}),
+           "priority": {"type": "string", "enum": ["budget", "price", "comfort", "time", "balanced", "location", "quiet"]}}),
+    _tool("compare_hotels", "Сравнить до трёх найденных предложений проживания по полной цене, комфорту, локации и подтверждённой тишине. Не меняет выбор и не покупает отель.",
+          {"option_ids": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 3, "uniqueItems": True},
+           "priority": {"type": "string", "enum": ["price", "budget", "comfort", "location", "quiet", "balanced"]}}),
     {"type": "function", "function": {
         "name": "revise_trip",
         "description": "Атомарно изменить существующую поездку и пересобрать варианты без потери остальных договорённостей. Если прежние отель, направление и транспорт доступны — сохранить выбор на новом расчёте. Не покупает поездку.",
@@ -54,7 +60,7 @@ TOOL_DEFINITIONS = [
     _tool("check_trip", "Проверить цену, даты, трансферы и ограничения выбранного или указанного варианта.",
           {"option_id": {"type": "string"}}),
     _tool("remember_preferences", "Сохранить явно согласованные предпочтения между сессиями. Не записывай предположения о человеке.",
-          {"preferences": {"type": "object", "description": "Поля origin, wishes, meal, transport_mode, accessible, max_travel_hours, max_transfer_minutes, refundable, pets"}}, ["preferences"]),
+          {"preferences": {"type": "object", "description": "Поля origin, wishes, meal, transport_mode, accessible, max_travel_hours, max_transfer_minutes, refundable, pets, hotel_priority, max_hotel_distance_km, required_amenities, preferred_amenities, quiet_required"}}, ["preferences"]),
     _tool("post_booking_request", "Создать только демонстрационную заявку к уже купленной поездке. Не гарантирует принятие отелем, возврат или изменение билетов.",
           {"type": {"type": "string", "enum": ["early_check_in", "change_dates", "transfer", "reminder", "cancellation", "other"]},
            "details": {"type": "string"}, "reference": {"type": "string"}}, ["type", "details"]),
@@ -62,7 +68,8 @@ TOOL_DEFINITIONS = [
 
 _MEAL = {"none": "без питания", "breakfast": "завтрак", "half_board": "завтрак и ужин", "all_inclusive": "всё включено"}
 _MEAL_DAILY = {"none": 0, "breakfast": 600, "half_board": 1400, "all_inclusive": 2500}
-_PREFERENCES = {"origin", "wishes", "meal", "transport_mode", "accessible", "max_travel_hours", "max_transfer_minutes", "refundable", "pets"}
+_PREFERENCES = {"origin", "wishes", "meal", "transport_mode", "accessible", "max_travel_hours", "max_transfer_minutes", "refundable", "pets",
+                "hotel_priority", "max_hotel_distance_km", "required_amenities", "preferred_amenities", "quiet_required"}
 
 
 def _normalized(value: str) -> str:
@@ -78,9 +85,12 @@ def _assumption(field: str, value, why: str) -> dict:
 
 
 class TravelService:
-    def __init__(self, provider: CatalogProvider | None = None, weather_provider: WeatherProvider | None = None):
+    def __init__(self, provider: CatalogProvider | None = None, weather_provider: WeatherProvider | None = None,
+                 hotel_provider: HotelProvider | None = None):
         self.provider = provider or SyntheticCatalogProvider()
         self.weather_provider = weather_provider or SnapshotWeatherProvider()
+        self.hotel_provider = hotel_provider or LocalCatalogHotelProvider(self.provider)
+        self.hotel_policy = HotelSelectionPolicy()
 
     def update_brief(self, state: TripState, args: dict) -> dict:
         patch = deepcopy(args)
@@ -154,6 +164,114 @@ class TravelService:
             raise DomainError("past_dates", "Дата заезда уже прошла; уточните год или новые даты")
         return start, end, assumptions, estimate
 
+    def _hotel_query(self, brief: Brief) -> tuple[HotelQuery, list, bool]:
+        missing = []
+        if not brief.destinations:
+            missing.append("destinations")
+        elif len(brief.destinations) != 1:
+            raise DomainError("one_destination_required", "Для подбора отеля выберите один конкретный город")
+        if not brief.adults:
+            missing.append("adults")
+        if (brief.children_count is not None and brief.children_count != len(brief.children_ages)) or (
+            not brief.children_ages and brief.children_count is None and any("реб" in _normalized(w) for w in brief.wishes)
+        ):
+            missing.append("children_ages")
+        if len(brief.pets) != len(brief.pet_details):
+            missing.append("pet_details")
+        if missing:
+            raise DomainError("missing_fields", "Для подбора проживания уточните: " + ", ".join(missing), {"missing_fields": missing})
+        start, end, assumptions, estimate = self._dates(brief)
+        query = HotelQuery(
+            destination=brief.destinations[0], check_in=start, check_out=end, adults=brief.adults,
+            children_ages=brief.children_ages, rooms=brief.rooms,
+            pets=[HotelPet(species=p.species, weight_kg=p.weight_kg) for p in brief.pet_details],
+            accessible=brief.accessible, meal=brief.meal, refundable=brief.refundable,
+            budget_total_rub=brief.budget_total_rub, budget_per_night_rub=brief.budget_per_night_rub,
+            max_distance_km=brief.max_hotel_distance_km, required_amenities=brief.required_amenities,
+            preferred_amenities=brief.preferred_amenities, quiet_required=brief.quiet_required,
+            priority=brief.hotel_priority,
+        )
+        return query, assumptions, estimate
+
+    def search_hotels(self, state: TripState, args: dict, *, preserve: dict | None = None) -> dict:
+        limit = args.get("limit", 6)
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
+            raise DomainError("invalid_arguments", "limit должен быть целым числом от 1 до 20")
+        query, assumptions, estimate = self._hotel_query(state.brief)
+        offers = [HotelOffer.model_validate(o) for o in self.hotel_provider.search(query)]
+        evaluations = [self.hotel_policy.evaluate(o, query) for o in offers]
+        ranked = self.hotel_policy.rank(offers, query, limit=limit)
+        if preserve and preserve.get("kind") == "hotel_only":
+            identity = preserve["hotel"]
+            previous = next((e for e in evaluations if e.eligible and (
+                e.offer.hotel_id, e.offer.room_id, e.offer.rate_id
+            ) == (identity["id"], identity["room_id"], identity["rate_id"])), None)
+            if previous and previous.offer.offer_id not in {e.offer.offer_id for e in ranked}:
+                same_hotel = next((i for i, e in enumerate(ranked) if e.offer.hotel_id == previous.offer.hotel_id), None)
+                if same_hotel is not None:
+                    ranked[same_hotel] = previous
+                elif len(ranked) < limit:
+                    ranked.append(previous)
+                else:
+                    ranked[-1] = previous
+        rejected = Counter(reason for e in evaluations if not e.eligible for reason in e.rejections)
+        revision = state.revision + 1
+        # Optional catalog metadata supplies weather/country, never hotel price or eligibility.
+        metadata = next((d for d in self.provider.load()["destinations"] if _normalized(query.destination) in _aliases(d)), None)
+        options = [self._hotel_option(e, query, revision, assumptions, estimate, metadata) for e in ranked]
+        state.brief = state.brief.model_copy(update={"search_mode": "hotel"})
+        state.revision, state.options, state.selected, state.recommendation = revision, options, None, None
+        return {
+            "ok": True, "options": deepcopy(options), "revision": revision, "kind": "hotel_only",
+            "assumptions": assumptions, "is_estimate": estimate,
+            "rejection_reasons": dict(rejected), "offers_evaluated": len(offers),
+            "message": ("Подобрано только проживание: дорога и трансферы не включены. Цена — за все комнаты, ночи и обязательные доплаты. Покупка в приложении демонстрационная."
+                        if options else "Совместимых предложений проживания нет; ограничения сохранены. Источник не вернул предложения или обязательные свойства не подтверждены."),
+        }
+
+    def _hotel_option(self, evaluation, query, revision, assumptions, estimate, metadata):
+        offer = evaluation.offer
+        refundable = None if offer.refundable is None else offer.effective_refundable
+        cancellation = offer.cancellation_description
+        if offer.refundable is True and not refundable:
+            cancellation = "Срок бесплатной отмены истёк. " + cancellation
+        risks = ["Выбран только отель: дорога и трансферы не включены.", "Подтверждение в приложении имитирует покупку; реального бронирования нет."]
+        if offer.data_source != "real":
+            risks.append("Цена, доступность и условия локального предложения синтетические.")
+        checkout_missing = ["exact_dates"] if estimate else []
+        if estimate:
+            risks.append("Даты условные; уточните их до демонстрационной покупки.")
+        tradeoffs = deepcopy(evaluation.compromises)
+        if not query.budget_total_rub and not query.budget_per_night_rub:
+            tradeoffs.append("Бюджет не задан: стоимость показана без ограничения по цене.")
+        weather = self.weather_provider.get_weather(metadata, query.check_in) if metadata else None
+        return {
+            "id": f"v{revision}-hotel-{offer.offer_id}", "revision": revision, "kind": "hotel_only",
+            "destination": offer.destination, "country": metadata["country"] if metadata else None,
+            "hotel": {"id": offer.hotel_id, "name": offer.hotel_name, "room_id": offer.room_id, "rate_id": offer.rate_id,
+                      "stars": offer.stars, "rating": offer.rating, "meal": _MEAL.get(offer.meal, "Нет данных"), "meal_code": offer.meal,
+                      "refundable": refundable, "cancellation": cancellation,
+                      "pet_friendly": offer.pet_friendly, "accessible": offer.accessible,
+                      "check_in": offer.check_in_time, "check_out": offer.check_out_time,
+                      "description": offer.description, "rooms": offer.rooms,
+                      "max_occupancy": offer.max_occupancy_per_room, "quiet": offer.quiet,
+                      "distance_to_center_km": offer.distance_to_center_km, "amenities": deepcopy(offer.amenities)},
+            "transport": None, "transfer": None, "total_rub": offer.total_rub,
+            "breakdown": {"hotel": offer.total_rub},
+            "pricing": {"hotel": {"rooms": offer.rooms, "nights": query.nights, "nightly_room_rub": offer.nightly_room_rub,
+                                    "supplier_breakdown": deepcopy(offer.price_breakdown),
+                                    "meal_total_rub": offer.price_breakdown.get("meal"), "pet_total_rub": offer.price_breakdown.get("pets")},
+                        "currency": offer.currency, "mandatory_fees_included": offer.mandatory_fees_included,
+                        "scope": "all_rooms_entire_stay"},
+            "hotel_offer": offer.model_dump(mode="json"), "hotel_query": query.model_dump(mode="json"),
+            "reasons": deepcopy(evaluation.reasons), "tradeoffs": tradeoffs, "risks": risks,
+            "fit_score": evaluation.score, "score_components": deepcopy(evaluation.score_components),
+            "dates": {"check_in": query.check_in.isoformat(), "check_out": query.check_out.isoformat()},
+            "weather": weather, "assumptions": deepcopy(assumptions), "checkout_missing": checkout_missing,
+            "is_estimate": estimate, "data_source": offer.data_source,
+            "provenance": deepcopy(offer.provenance), "field_sources": deepcopy(offer.field_sources),
+        }
+
     def search_trips(self, state: TripState, args: dict) -> dict:
         limit = args.get("limit", 6)
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 20:
@@ -191,6 +309,7 @@ class TravelService:
         state.revision += 1
         state.options, state.selected = [], None
         state.recommendation = None
+        state.brief = state.brief.model_copy(update={"search_mode": "trip"})
         rejected, options = Counter(), []
         for destination in destinations:
             if _normalized(origin["name"]) in _aliases(destination):
@@ -230,6 +349,12 @@ class TravelService:
             return None, "Отель не принимает детей"
         if brief.accessible and not hotel.get("accessible"):
             return None, "Нет подтверждённого в каталоге доступного номера"
+        if brief.quiet_required and hotel.get("quiet") is not True:
+            return None, "Тишина в отеле не подтверждена"
+        if brief.max_hotel_distance_km is not None and (hotel.get("distance_to_center_km") is None or hotel["distance_to_center_km"] > brief.max_hotel_distance_km):
+            return None, "Расстояние отеля до центра неизвестно или превышает ограничение"
+        if not set(brief.required_amenities).issubset(set(hotel.get("amenities") or [])):
+            return None, "Обязательные удобства отеля не подтверждены"
         if brief.accessible and (not route.get("accessible") or not hotel.get("transfer_accessible")):
             return None, "Нет доступного транспорта или трансфера в каталоге"
         if brief.pets and not hotel["pet_friendly"]:
@@ -332,7 +457,7 @@ class TravelService:
             checkout_missing.append("exact_dates")
         option_id = f"v{state.revision}-{destination['id']}-{route['mode']}-{hotel['id']}"
         return {
-            "id": option_id, "revision": state.revision, "destination": destination["name"], "country": destination["country"],
+            "id": option_id, "revision": state.revision, "kind": "trip", "destination": destination["name"], "country": destination["country"],
             "hotel": {**deepcopy(hotel), "meal": _MEAL[meal], "meal_code": meal, "refundable": refundable,
                       "check_in": hotel["check_in"], "check_out": hotel["check_out"],
                       "cancellation": f"Бесплатная отмена до {refund_deadline.isoformat()}" if refundable else "Без бесплатной отмены",
@@ -367,7 +492,10 @@ class TravelService:
         return option
 
     def compare_trips(self, state: TripState, args: dict) -> dict:
+        if state.brief.search_mode == "hotel" or any(o.get("kind") == "hotel_only" for o in state.options):
+            return self.compare_hotels(state, args)
         priority = args.get("priority", "balanced")
+        priority = "budget" if priority == "price" else priority
         if priority not in {"budget", "comfort", "time", "balanced"}:
             raise DomainError("invalid_arguments", "Приоритет сравнения: budget, comfort, time или balanced")
         ids = args.get("option_ids")
@@ -435,28 +563,99 @@ class TravelService:
                 "price_premium_rub": premium, "revision": state.revision, "data_source": "synthetic",
                 "message": "Сравнение не меняет выбранный план. Любую доплату нужно явно согласовать."}
 
+    def compare_hotels(self, state: TripState, args: dict) -> dict:
+        priority = args.get("priority", state.brief.hotel_priority)
+        priority = "price" if priority == "budget" else priority
+        if priority not in {"price", "comfort", "location", "quiet", "balanced"}:
+            raise DomainError("invalid_arguments", "Для отелей доступны приоритеты price, comfort, location, quiet, balanced")
+        ids = args.get("option_ids")
+        if ids is not None:
+            if (not isinstance(ids, list) or not 1 <= len(ids) <= 3
+                    or any(not isinstance(i, str) for i in ids) or len(set(ids)) != len(ids)):
+                raise DomainError("invalid_arguments", "Укажите от одного до трёх разных идентификаторов вариантов")
+            options = [self._option(state, option_id) for option_id in ids]
+        else:
+            options = [self._option(state, o["id"]) for o in state.options]
+        if not options:
+            raise DomainError("search_required", "Сначала найдите предложения проживания")
+        if any(o.get("kind") != "hotel_only" for o in options):
+            raise DomainError("hotel_search_required", "Сравнение отелей требует выдачи search_hotels; пакетные поездки сравниваются отдельно")
+        query = HotelQuery.model_validate(options[0]["hotel_query"]).model_copy(update={"priority": priority})
+        offers = [HotelOffer.model_validate(o["hotel_offer"]) for o in options]
+        for option, offer in zip(options, offers):
+            self._require_current_cancellation(option, offer)
+        ranked = self.hotel_policy.rank(offers, query, limit=20)
+        if not ranked:
+            raise DomainError("stale_quote", "Предложения больше не соответствуют условиям; обновите поиск")
+        compared = ranked[:3]
+        cheapest = min(ranked, key=lambda e: (e.offer.total_rub, e.offer.offer_id))
+        if cheapest.offer.offer_id not in {e.offer.offer_id for e in compared}:
+            compared = [*compared[:2], cheapest]
+        by_offer = {o["hotel_offer"]["offer_id"]: o for o in options}
+        chosen = [by_offer[e.offer.offer_id] for e in compared]
+        winner = chosen[0]
+        cheapest_option = min(chosen, key=lambda o: (o["total_rub"], o["id"]))
+        premium = winner["total_rub"] - cheapest_option["total_rub"]
+        reason = {"price": "Минимальная полная стоимость проживания",
+                  "comfort": "Приоритет — рейтинг, звёзды, подтверждённая отмена и предпочитаемые удобства",
+                  "location": "Приоритет — известное расстояние до центра",
+                  "quiet": "Приоритет — тишина, только если она указана в данных отеля",
+                  "balanced": "Учитываются цена, комфорт, локация и подтверждённые предпочтения"}[priority]
+        reason += f". Доплата к самому дешёвому сравниваемому варианту: {premium} ₽ за всё проживание."
+
+        def criterion(items, value_key, explanation, key=None):
+            option = min(items, key=key or (lambda o: (o["total_rub"], o["id"]))) if items else None
+            return {"option_id": option["id"] if option else None,
+                    "value": value_key(option) if option else None, "reason": explanation}
+
+        best = {
+            "cost": criterion(chosen, lambda o: o["total_rub"], "Полная цена всех комнат за весь срок"),
+            "location": criterion([o for o in chosen if o["hotel"]["distance_to_center_km"] is not None], lambda o: o["hotel"]["distance_to_center_km"], "Известное расстояние до центра", lambda o: (o["hotel"]["distance_to_center_km"], o["total_rub"], o["id"])),
+            "quiet": criterion([o for o in chosen if o["hotel"]["quiet"] is True], lambda o: True, "Тишина прямо указана в данных; неизвестное свойство не считается подтверждением"),
+            "comfort": criterion(chosen, lambda o: o["score_components"]["comfort"], "Рейтинг, звёзды и подтверждённая отмена", lambda o: (-o["score_components"]["comfort"], o["total_rub"], o["id"])),
+            "cancellation": criterion([o for o in chosen if o["hotel"]["refundable"] is True], lambda o: True, "Самый доступный вариант с подтверждённой бесплатной отменой"),
+            "family": criterion(chosen, lambda o: o["hotel"]["rooms"], "Размещение проверено для текущего состава гостей", lambda o: (o["hotel"]["rooms"], o["total_rub"], o["id"])),
+            "pets": criterion([o for o in chosen if o["hotel"]["pet_friendly"] is True], lambda o: True, "Наличие разрешения на животных; конкретный вид и вес проверяются для запроса"),
+        }
+        rows = [{"option_id": o["id"], "kind": "hotel_only", "destination": o["destination"], "hotel": o["hotel"]["name"],
+                 "total_rub": o["total_rub"], "rooms": o["hotel"]["rooms"], "refundable": o["hotel"]["refundable"],
+                 "pet_friendly": o["hotel"]["pet_friendly"], "stars": o["hotel"]["stars"], "rating": o["hotel"]["rating"],
+                 "distance_to_center_km": o["hotel"]["distance_to_center_km"], "quiet": o["hotel"]["quiet"],
+                 "selection_reason": reason if o["id"] == winner["id"] else "Альтернатива по тем же условиям проживания",
+                 "tradeoffs": deepcopy(o["tradeoffs"]), "risks": deepcopy(o["risks"]), "checkout_missing": deepcopy(o["checkout_missing"]),
+                 "score_components": deepcopy(o["score_components"]), "data_source": o["data_source"]} for o in chosen]
+        return {"ok": True, "kind": "hotel_only", "priority": priority, "comparison": rows, "best_by_criterion": best,
+                "recommended_option_id": winner["id"], "recommendation_reason": reason, "price_premium_rub": premium,
+                "revision": state.revision, "message": "Сравнение относится только к проживанию и не меняет выбранный вариант."}
+
     def revise_trip(self, state: TripState, args: dict) -> dict:
         changes = args.get("changes")
         if not isinstance(changes, dict) or not changes:
             raise DomainError("invalid_arguments", "Укажите непустой объект changes с изменениями брифа")
         before_brief, old_selection = state.brief.model_dump(mode="json"), deepcopy(state.selected)
+        mode = changes.get("search_mode") or ("hotel" if old_selection and old_selection.get("kind") == "hotel_only" else state.brief.search_mode)
         draft = state.model_copy(deep=True)
         self.update_brief(draft, changes)
-        result = self.search_trips(draft, {"limit": 20})
+        result = self.search_hotels(draft, {"limit": 20}, preserve=old_selection) if mode == "hotel" else self.search_trips(draft, {"limit": 20})
         if not result.get("ok"):
             return result  # A provider may return a recoverable search error; never commit it.
         match = None
         if old_selection:
-            match = next((o for o in draft.options
-                          if o["destination"] == old_selection["destination"]
-                          and o["hotel"]["id"] == old_selection["hotel"]["id"]
-                          and o["transport"]["mode"] == old_selection["transport"]["mode"]), None)
+            if mode == "hotel" and old_selection.get("kind") == "hotel_only":
+                match = next((o for o in draft.options if o["destination"] == old_selection["destination"]
+                              and all(o["hotel"].get(key) == old_selection["hotel"].get(key) for key in ("id", "room_id", "rate_id"))), None)
+            elif mode == "trip" and old_selection.get("kind") != "hotel_only":
+                match = next((o for o in draft.options
+                              if o["destination"] == old_selection["destination"]
+                              and o["hotel"]["id"] == old_selection["hotel"]["id"]
+                              and o["transport"]["mode"] == old_selection["transport"]["mode"]), None)
             if match:
                 draft.selected = deepcopy(match)
         after_brief = draft.brief.model_dump(mode="json")
         before_total = old_selection["total_rub"] if old_selection else None
         after_total = match["total_rub"] if match else None
-        selection_reason = ("Прежние отель, направление и транспорт доступны: выбор перенесён на новый расчёт. Покупка требует нового подтверждения."
+        selection_reason = (("Прежние отель, номер и тариф доступны: выбор перенесён на новый расчёт. Покупка требует нового подтверждения."
+                             if mode == "hotel" else "Прежние отель, направление и транспорт доступны: выбор перенесён на новый расчёт. Покупка требует нового подтверждения.")
                             if match else "Прежний вариант не подходит новым ограничениям; выбор снят, выберите альтернативу."
                             if old_selection else "До изменения вариант не был выбран; новый выбор остаётся за пользователем.")
         summary = {
@@ -482,12 +681,46 @@ class TravelService:
 
     def check_trip(self, state, args):
         option = self._option(state, args.get("option_id"))
+        if option.get("kind") == "hotel_only":
+            return self._check_hotel(state, option)
         checks = {"full_price": sum(option["breakdown"].values()) == option["total_rub"],
                   "budget": option["total_rub"] <= state.brief.budget_total_rub,
                   "outbound_transfer": datetime.fromisoformat(option["transfer"]["hotel_arrival"]).date().isoformat() == option["dates"]["check_in"],
                   "return_transfer": datetime.fromisoformat(option["transfer"]["return_pickup"]) >= datetime.combine(date.fromisoformat(option["dates"]["check_out"]), time.fromisoformat(option["hotel"]["check_out"]), tzinfo=datetime.fromisoformat(option["transfer"]["return_pickup"]).tzinfo)}
         return {"ok": True, "valid": all(checks.values()), "checks": checks, "option_id": option["id"],
                 "risks": deepcopy(option["risks"]), "checkout_missing": option["checkout_missing"], "revision": state.revision}
+
+    def _check_hotel(self, state, option):
+        query = HotelQuery.model_validate(option["hotel_query"])
+        original = HotelOffer.model_validate(option["hotel_offer"])
+        if original.expires_at and original.expires_at <= datetime.now(timezone.utc):
+            raise DomainError("offer_expired", "Срок действия тарифа прошёл; обновите предложения", {"needs_new_revision": True})
+        current = self.hotel_provider.recheck(original.offer_id, query)
+        if current is None:
+            raise DomainError("offer_unavailable", "Источник больше не подтверждает этот номер и тариф; обновите поиск", {"needs_new_revision": True})
+        current = HotelOffer.model_validate(current)
+        if current.availability != "available":
+            raise DomainError("offer_unavailable", "Доступность номера больше не подтверждена", {"needs_new_revision": True})
+        ignored_metadata = {"fetched_at", "expires_at", "provenance", "field_sources"}
+        if original.model_dump(mode="json", exclude=ignored_metadata) != current.model_dump(mode="json", exclude=ignored_metadata):
+            raise DomainError("offer_changed", "Цена или условия номера изменились. Обновите поиск и подтвердите новый расчёт.",
+                              {"needs_new_revision": True, "previous_total_rub": original.total_rub, "new_total_rub": current.total_rub})
+        self._require_current_cancellation(option, current)
+        eligibility = self.hotel_policy.evaluate(current, query)
+        if not eligibility.eligible:
+            raise DomainError("hotel_not_eligible", "Предложение больше не соответствует условиям проживания", {"needs_new_revision": True, "reasons": eligibility.rejections})
+        checks = {"provider_recheck": True, "hotel_eligibility": True,
+                  "full_price": option["breakdown"] == {"hotel": current.total_rub} and option["total_rub"] == current.total_rub}
+        return {"ok": True, "valid": all(checks.values()), "kind": "hotel_only", "checks": checks,
+                "option_id": option["id"], "revision": state.revision, "checkout_missing": option["checkout_missing"],
+                "risks": deepcopy(option["risks"]), "message": "Номер, тариф, состав гостей и полная цена проживания повторно проверены источником. Реального бронирования нет."}
+
+    @staticmethod
+    def _require_current_cancellation(option, offer):
+        effective = None if offer.refundable is None else offer.effective_refundable
+        if effective != option["hotel"]["refundable"]:
+            raise DomainError("offer_changed", "Условия бесплатной отмены изменились или её срок прошёл. Обновите предложения и подтвердите новый расчёт.",
+                              {"needs_new_revision": True, "previous_total_rub": option["total_rub"], "new_total_rub": offer.total_rub})
 
     def remember_preferences(self, state, args):
         preferences = args.get("preferences", {})
@@ -538,7 +771,8 @@ class TravelService:
         booking = {"reference": "DEMO-" + uuid4().hex[:10].upper(), "status": "demo_confirmed", "quote_id": option["id"],
                    "total_rub": option["total_rub"], "trip": state.brief.model_dump(mode="json"), "option": deepcopy(option),
                    "requests": [], "confirmed_at": datetime.now(timezone.utc).isoformat(),
-                   "message": "Покупка имитирована. Деньги не списаны, реального бронирования нет.", "data_source": "synthetic"}
+                   "message": "Покупка имитирована. Деньги не списаны, реального бронирования нет.",
+                   "data_source": option.get("data_source", "synthetic"), "kind": option.get("kind", "trip"), "booking_mode": "demo"}
         state.bookings.append(deepcopy(booking))
         state.booking = deepcopy(booking)
         state.selected = deepcopy(option)
@@ -563,15 +797,16 @@ class TravelService:
         raise DomainError("unknown_action", "Неизвестное действие")
 
 
-def _invoke(state, name, args, *, action=False, provider=None, weather_provider=None):
+def _invoke(state, name, args, *, action=False, provider=None, weather_provider=None, hotel_provider=None):
     try:
         if not isinstance(args, dict):
             raise DomainError("invalid_arguments", "Аргументы должны быть объектом")
-        service = TravelService(provider, weather_provider)
+        service = TravelService(provider, weather_provider, hotel_provider)
         if action:
             result = service.action(state, name, args)
         else:
             handlers = {"update_brief": service.update_brief, "search_trips": service.search_trips,
+                        "search_hotels": service.search_hotels, "compare_hotels": service.compare_hotels,
                         "compare_trips": service.compare_trips, "revise_trip": service.revise_trip,
                         "select_trip": service.select_trip, "check_trip": service.check_trip,
                         "remember_preferences": service.remember_preferences, "post_booking_request": service.post_booking_request}
@@ -590,10 +825,10 @@ def _invoke(state, name, args, *, action=False, provider=None, weather_provider=
 
 
 def dispatch_tool(state: TripState, name: str, args: dict, provider: CatalogProvider | None = None,
-                  weather_provider: WeatherProvider | None = None) -> dict:
-    return _invoke(state, name, args, provider=provider, weather_provider=weather_provider)
+                  weather_provider: WeatherProvider | None = None, hotel_provider: HotelProvider | None = None) -> dict:
+    return _invoke(state, name, args, provider=provider, weather_provider=weather_provider, hotel_provider=hotel_provider)
 
 
 def perform_action(state: TripState, action: str, args: dict, provider: CatalogProvider | None = None,
-                   weather_provider: WeatherProvider | None = None) -> dict:
-    return _invoke(state, action, args, action=True, provider=provider, weather_provider=weather_provider)
+                   weather_provider: WeatherProvider | None = None, hotel_provider: HotelProvider | None = None) -> dict:
+    return _invoke(state, action, args, action=True, provider=provider, weather_provider=weather_provider, hotel_provider=hotel_provider)

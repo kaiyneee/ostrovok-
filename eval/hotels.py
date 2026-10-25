@@ -75,7 +75,7 @@ class FixtureHotelProvider:
                 price_breakdown={"rooms": hotel["nightly_room_rub"] * nights * rooms,
                                  "mandatory_fees": hotel["mandatory_fees_rub"],
                                  "supplier_adjustment": self.adjustments.get(hotel["hotel_id"], 0)},
-                meal="none", mandatory_fees_included=True, provider="manual_fixture",
+                meal="none", mandatory_fees_included=True, availability="available", provider="manual_fixture",
                 free_cancellation_until=(datetime.combine(query.check_in - timedelta(days=1), time(0), timezone.utc)
                                          if hotel["refundable"] else None),
                 cancellation_description="Fixture: free cancellation until the day before arrival" if hotel["refundable"] else "Fixture: nonrefundable",

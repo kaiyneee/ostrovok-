@@ -63,6 +63,12 @@ class Brief(BaseModel):
     meal: Literal["none", "breakfast", "half_board", "all_inclusive"] | None = None
     refundable: bool | None = None
     rooms: int | None = Field(default=None, ge=1, le=12, strict=True)
+    search_mode: Literal["trip", "hotel"] = "trip"
+    hotel_priority: Literal["balanced", "price", "comfort", "location", "quiet"] = "balanced"
+    max_hotel_distance_km: float | None = Field(default=None, ge=0)
+    required_amenities: list[str] = Field(default_factory=list, max_length=40)
+    preferred_amenities: list[str] = Field(default_factory=list, max_length=40)
+    quiet_required: bool = False
     assumptions: list[Assumption] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -107,16 +113,17 @@ class TripState(BaseModel):
 
     @property
     def next_actions(self) -> list[str]:
+        compare = "compare_hotels" if self.brief.search_mode == "hotel" else "compare_trips"
         if self.stage == "booked":
             return ["post_booking_request", "revise_trip", "reset_trip"]
         if self.stage == "review":
-            actions = ["check_trip", "compare_trips", "revise_trip"]
+            actions = ["check_trip", compare, "revise_trip"]
             if not self.selected.get("checkout_missing") and self.selected.get("revision") == self.revision:
                 actions.append("confirm_booking")  # Explicit UI confirmation only, never an LLM tool.
             return actions
         if self.stage == "shortlist":
-            return ["compare_trips", "select_trip", "revise_trip"]
-        return ["update_brief", "search_trips"]
+            return [compare, "select_trip", "revise_trip"]
+        return ["update_brief", "search_hotels" if self.brief.search_mode == "hotel" else "search_trips"]
 
     def public(self) -> dict:
         return {**self.model_dump(mode="json", exclude={"history"}),
