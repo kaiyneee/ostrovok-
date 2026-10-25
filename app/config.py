@@ -12,10 +12,19 @@ class Settings:
     llm_max_steps: int = int(os.getenv("LLM_MAX_STEPS", "6"))
     llm_reasoning_effort: str = os.getenv("LLM_REASONING_EFFORT", "low")
     llm_session_budget_usd: float = float(os.getenv("LLM_SESSION_BUDGET_USD", "0.25"))
+    llm_input_usd_per_million: float = float(os.getenv("LLM_INPUT_USD_PER_MILLION", "0.10"))
+    llm_output_usd_per_million: float = float(os.getenv("LLM_OUTPUT_USD_PER_MILLION", "0.50"))
     database_path: str = os.getenv("DATABASE_PATH", "var/shturman.sqlite3")
-    travelpayouts_token: str = os.getenv("TRAVELPAYOUTS_TOKEN", "")
-    yandex_rasp_key: str = os.getenv("YANDEX_RASP_API_KEY", "")
+    database_url: str = os.getenv("DATABASE_URL", "")
     data_dir: str = os.getenv("DATA_DIR", "data")
+
+    def __post_init__(self):
+        if not 1 <= self.llm_max_steps <= 12 or not 64 <= self.llm_max_tokens <= 8192:
+            raise ValueError("LLM_MAX_STEPS: 1..12; LLM_MAX_TOKENS: 64..8192")
+        if self.llm_timeout <= 0 or self.llm_session_budget_usd <= 0:
+            raise ValueError("Таймаут и бюджет должны быть положительными")
+        if min(self.llm_input_usd_per_million, self.llm_output_usd_per_million) < 0:
+            raise ValueError("Цены токенов не могут быть отрицательными")
 
 
 settings = Settings()

@@ -1,11 +1,9 @@
 """OpenAI-compatible model adapter. No domain or HTTP-server dependencies."""
 
-from dataclasses import dataclass, field
-from typing import Protocol
-
 import httpx
 
 from .config import Settings, settings
+from .contracts import Completion, ModelClient
 
 
 class LLMNotConfigured(RuntimeError):
@@ -14,17 +12,6 @@ class LLMNotConfigured(RuntimeError):
 
 class LLMResponseError(RuntimeError):
     pass
-
-
-@dataclass
-class Completion:
-    message: dict
-    usage: dict = field(default_factory=dict)
-    finish_reason: str | None = None
-
-
-class ModelClient(Protocol):
-    async def complete(self, messages: list[dict], tools: list[dict]) -> Completion: ...
 
 
 class OpenAICompatibleClient:
@@ -59,7 +46,14 @@ class OpenAICompatibleClient:
             message = choice["message"]
             if not isinstance(message, dict):
                 raise ValueError("invalid message")
-            return Completion(message, data.get("usage") or {}, choice.get("finish_reason"))
+            usage = data.get("usage") or {}
+            if usage.get("cost") is None:
+                usage["cost"] = (
+                    (usage.get("prompt_tokens") or 0) * self.config.llm_input_usd_per_million
+                    + (usage.get("completion_tokens") or 0) * self.config.llm_output_usd_per_million
+                ) / 1_000_000
+                usage["cost_estimated"] = True
+            return Completion(message, usage, choice.get("finish_reason"))
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise LLMResponseError("Провайдер вернул некорректный ответ") from exc
 

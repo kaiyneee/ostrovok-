@@ -1,131 +1,109 @@
+"""Travel agent composition: domain prompt + tools + reusable runtime."""
+
 import json
-import logging
-from datetime import date
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
-from pydantic import ValidationError
+from .catalog import SyntheticCatalogProvider
+from .config import Settings, settings
+from .llm import OpenAICompatibleClient
+from .runtime import AgentRunner, ToolRegistry
+from .state import TripState
+from .travel import TOOL_DEFINITIONS, dispatch_tool
 
-from .llm import chat
-from .state import Assumption, Brief, TripState
+TOOL_LABELS = {
+    "update_brief": "Обновление условий поездки",
+    "search_trips": "Поиск и сравнение поездок",
+    "compare_trips": "Сравнение по цене, дороге и условиям",
+    "revise_trip": "Пересборка выбранной поездки",
+    "select_trip": "Выбор варианта",
+    "check_trip": "Проверка стоимости и стыковок",
+    "remember_preferences": "Сохранение предпочтений",
+    "post_booking_request": "Запрос после демопокупки",
+}
 
-log = logging.getLogger(__name__)
-
-MAX_STEPS = 6
-
-SYSTEM_PROMPT = """Ты — агент Островка. Помогаешь человеку пройти путь от идеи поездки до покупки: понять, чего он хочет, подобрать направление, отели и дорогу, сравнить варианты и собрать поездку в корзину.
-
-Как работать:
-- Каждое новое сообщение сначала разбирай через update_brief. Записывай и явные требования, и скрытые: «с ребёнком» значит семейный номер и короткий трансфер, «без долгих перелётов» — прямой рейс примерно до 5 часов.
-- Если чего-то не хватает, но это можно разумно предположить, предположи сам и запиши в assumptions с объяснением. Пользователь увидит предположения и поправит.
-- Спрашивай, только если без ответа нельзя двигаться дальше или неверное предположение дорого обойдётся (например, возраст ребёнка влияет на цену). Не больше двух вопросов за раз.
-- Цены, расписания, погоду, условия отмены и любые другие факты бери только из инструментов, не придумывай их. Если данных нет, прямо говори: «нет данных».
-- Отвечай по-русски, коротко и по делу.
-
-Сегодня {today}.
-Текущий бриф: {brief}"""
-
-TOOLS = [
-    {
-        "type": "function",
-        "function": {
-            "name": "update_brief",
-            "description": (
-                "Обновить бриф поездки. Передавай только поля, которые изменились; "
-                "списки передавай целиком."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "origin": {"type": "string", "description": "Город отправления"},
-                    "destinations": {"type": "array", "items": {"type": "string"}},
-                    "date_from": {"type": "string", "description": "Дата заезда, YYYY-MM-DD"},
-                    "date_to": {"type": "string", "description": "Дата выезда, YYYY-MM-DD"},
-                    "month": {"type": "integer", "description": "Месяц, если точных дат нет"},
-                    "nights": {"type": "integer"},
-                    "adults": {"type": "integer"},
-                    "children_ages": {"type": "array", "items": {"type": "integer"}},
-                    "pets": {"type": "array", "items": {"type": "string"}},
-                    "budget_total_rub": {"type": "integer", "description": "Бюджет на всю поездку"},
-                    "budget_level": {"type": "string", "enum": ["low", "mid", "high"]},
-                    "max_travel_hours": {"type": "number", "description": "Сколько часов в дороге в одну сторону готовы терпеть"},
-                    "wishes": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "description": "Пожелания и настроение: тёплое море, тихо, экскурсии",
-                    },
-                    "assumptions": {
-                        "type": "array",
-                        "description": "Что ты предположил сам, без слов пользователя",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "field": {"type": "string", "description": "Имя поля брифа, например origin или nights"},
-                                "value": {"type": "string"},
-                                "why": {"type": "string"},
-                            },
-                            "required": ["field", "value", "why"],
-                        },
-                    },
-                },
-            },
-        },
-    },
-]
+SYSTEM_PROMPT = """Ты — Штурман, агент для планирования поездок. Отвечай по-русски, кратко и конкретно.
+Работай с универсальными инструментами, а не с заготовленными ответами:
+1. Для первого запроса вызови update_brief. Если варианты уже найдены или поездка выбрана и пользователь
+   меняет условия, вызови revise_trip с changes: только изменившиеся поля. Это пересоберёт план и покажет разницу.
+   Не теряй остальных условий. Если человек просит 'бюджет меньше' без суммы — уточни желаемую сумму.
+   date_from/date_to — даты ЗАСЕЛЕНИЯ/ВЫЕЗДА из отеля. Все даты ISO YYYY-MM-DD.
+   При сдвиге дат сохраняй длительность. Снятие ограничения передавай как null, пустые списки очищают списки.
+   Бюджет на всю поездку — budget_total_rub; 'за ночь' — budget_per_night_rub. Не смешивай их.
+   Дети: children_count и точные children_ages. Если возрастов не знают, спроси. Не выдумывай возраст.
+   Питомцы: pets и pet_details=[{species:dog|cat,weight_kg:число}]; спроси вид и вес, если они неизвестны.
+   'Тёплое море' -> warm_sea=true; 'на поезде' -> transport_mode=rail; 'без ступенек' -> accessible=true.
+   Жёсткие ограничения записывай в структурированные поля, настроение — в wishes.
+2. Если направление неизвестно, search_trips подберёт варианты. После первого update_brief вызови search_trips.
+   revise_trip уже выполняет поиск и переносит совместимый выбор: после успешного revise_trip НЕ вызывай
+   search_trips заново. Сравни результат compare_trips и проверь сохранённый выбор check_trip.
+   Не задавай длинную анкету: максимум два необходимых уточнения за раз. Инструмент вернёт missing/ошибки.
+   Предположения обязательно отражай в assumptions с field,value,why. Не подменяй ими явные требования.
+   Не считай 'с ребёнком' согласием на новое жёсткое ограничение перелёта или трансфера.
+3. Цены, погода, даты, условия, соответствие бюджету и риски — ТОЛЬКО из результатов инструментов.
+   Отели, цены, маршруты и их условия СИНТЕТИЧЕСКИЕ: реальной доступности нет.
+   Погоду проверяй по weather.field_sources: воздух из Open-Meteo ERA5 — реальный исторический реанализ
+   за2025год, НЕ прогноз и не гарантия будущей погоды. Температура воды в текущем наборе синтетическая.
+   Если выдача пустая, объясни причину и предложи конкретное изменение условий. Ничего не ослабляй молча.
+4. Вызови compare_trips, затем сравни 2–3 варианта по приоритетам пользователя,
+   объясни компромиссы и полную стоимость на всех. Помоги выбрать, а не просто перечисляй выдачу.
+   Если пользователь выбрал вариант, вызови select_trip с существующим option_id, затем check_trip.
+   Покупка выполняется пользователем только кнопкой подтверждения в корзине. Не объявляй оплату по ответу чата.
+5. Ответ пользователю — 4–8 коротких строк: рекомендация, существенный компромисс и следующий шаг.
+   Карточки и таблица сравнения уже есть в интерфейсе: не повторяй выдачу Markdown-таблицей.
+   Пиши обычным текстом без Markdown-разметки и не проси заново параметры, которые есть в брифе.
+6. Предпочтения сохраняй remember_preferences только по просьбе 'запомни'. После покупки допустим
+   post_booking_request: это имитация заявки, не подтверждение отеля. Исходный заказ не переписывается.
+Инструменты являются источником истины. Не показывай внутренние рассуждения, объясняй только проверяемые причины выбора.
+"""
 
 
-def _update_brief(state: TripState, args: dict) -> dict:
-    new_assumptions = [Assumption.model_validate(a) for a in args.pop("assumptions", None) or []]
-    changes = {k: v for k, v in args.items() if v is not None}
-    merged = Brief.model_validate({**state.brief.model_dump(), **changes})
-
-    # Если поле задали заново, старое предположение по нему больше не нужно
-    touched = set(changes) | {a.field for a in new_assumptions}
-    merged.assumptions = [a for a in merged.assumptions if a.field not in touched] + new_assumptions
-
-    state.brief = merged
-    return {"ok": True, "brief": merged.model_dump(mode="json", exclude_none=True)}
+def conversation_window(history: list[dict], keep_turns=10) -> list[dict]:
+    # Start at a user boundary, never between a tool call and its matching result.
+    starts = [i for i, message in enumerate(history) if message.get("role") == "user"]
+    return history[starts[-keep_turns]:] if len(starts) > keep_turns else history
 
 
-TOOL_HANDLERS = {"update_brief": _update_brief}
+def make_registry(state: TripState, provider=None) -> ToolRegistry:
+    registry = ToolRegistry()
+    for definition in TOOL_DEFINITIONS:
+        name = definition["function"]["name"]
+        registry.register(definition, lambda args, tool_name=name: dispatch_tool(state, tool_name, args, provider=provider))
+    return registry
 
 
-def run_tool(state: TripState, name: str, raw_args: str | None) -> dict:
-    handler = TOOL_HANDLERS.get(name)
-    if handler is None:
-        return {"ok": False, "error": f"нет инструмента {name}"}
-    try:
-        return handler(state, json.loads(raw_args or "{}"))
-    except (json.JSONDecodeError, ValidationError) as e:
-        log.warning("tool %s: bad arguments: %s", name, e)
-        return {"ok": False, "error": str(e)}
-
-
-async def handle_message(state: TripState, text: str) -> str:
+async def handle_message(state: TripState, text: str, *, client=None, provider=None, config: Settings = settings):
+    provider = provider or SyntheticCatalogProvider(config.data_dir + "/catalog.json")
+    catalog = provider.load()
+    context = {
+        "today": datetime.now(ZoneInfo("Europe/Moscow")).date().isoformat(),
+        "brief": state.brief.model_dump(mode="json"),
+        "preferences": state.preferences,
+        "options": [{"id": option["id"], "destination": option["destination"], "total_rub": option["total_rub"]}
+                    for option in state.options],
+        "selected": state.selected,
+        "booking": state.booking,
+        "stage": state.public().get("stage"),
+        "next_actions": state.public().get("next_actions"),
+        "supported_origins": [item["name"] for item in catalog["origins"]],
+        "supported_destinations": [item["name"] for item in catalog["destinations"]],
+    }
     state.history.append({"role": "user", "content": text})
-    system = SYSTEM_PROMPT.format(
-        today=date.today().isoformat(),
-        brief=state.brief.model_dump_json(exclude_none=True),
-    )
-    messages = [{"role": "system", "content": system}, *state.history[-20:]]
-
-    for _ in range(MAX_STEPS):
-        msg = await chat(messages, tools=TOOLS)
-        calls = msg.get("tool_calls") or []
-        if not calls:
-            reply = (msg.get("content") or "").strip() or "Обновил бриф, посмотрите панель справа."
-            state.history.append({"role": "assistant", "content": reply})
-            return reply
-
-        messages.append({"role": "assistant", "content": msg.get("content"), "tool_calls": calls})
-        for call in calls:
-            fn = call["function"]
-            result = run_tool(state, fn["name"], fn.get("arguments"))
-            messages.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": call["id"],
-                    "content": json.dumps(result, ensure_ascii=False),
-                }
-            )
-
-    log.warning("agent hit MAX_STEPS for session %s", state.session_id)
-    return "Не получилось довести шаг до конца. Попробуйте переформулировать запрос."
+    messages = [{"role": "system", "content": SYSTEM_PROMPT + "\nКонтекст: " + json.dumps(context, ensure_ascii=False)},
+                *conversation_window(state.history)]
+    runner = AgentRunner(client or OpenAICompatibleClient(config), max_steps=config.llm_max_steps,
+                         session_budget_usd=config.llm_session_budget_usd)
+    result = await runner.run(messages, make_registry(state, provider), state.llm_usage)
+    for execution in result.tool_results:
+        comparison = execution["result"]
+        if execution["name"] == "compare_trips" and comparison.get("ok"):
+            option_id = comparison.get("recommended_option_id")
+            if any(option["id"] == option_id for option in state.options):
+                state.recommendation = {"option_id": option_id, "reason": comparison.get("recommendation_reason"),
+                                        "priority": comparison.get("priority"),
+                                        "price_premium_rub": comparison.get("price_premium_rub", 0)}
+    state.history = conversation_window([item for item in result.messages if item.get("role") != "system"])
+    for event in result.events:
+        event["label"] = TOOL_LABELS.get(event["name"], event["name"])
+    state.tool_events = result.events
+    return result

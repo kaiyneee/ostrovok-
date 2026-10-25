@@ -1,0 +1,652 @@
+{
+  "schema_version": 1,
+  "kind": "real",
+  "data_type": "historical_reanalysis",
+  "year": 2025,
+  "retrieved_at": "2026-10-25T11:46:34.719075+00:00",
+  "request_url": "https://archive-api.open-meteo.com/v1/archive?latitude=43.6028%2C55.7961%2C59.9343%2C54.7104%2C68.9585%2C43.5653%2C41.0082%2C36.8969%2C25.2048%2C7.8804&longitude=39.7342%2C49.1064%2C30.3351%2C20.4522%2C33.0827%2C41.2782%2C28.9784%2C30.7133%2C55.2708%2C98.3923&start_date=2025-01-01&end_date=2025-12-31&daily=temperature_2m_mean&models=era5&timezone=UTC",
+  "documentation_url": "https://open-meteo.com/en/docs/historical-weather-api",
+  "response_sha256": "6f98aa336436cb874b2ce4602a1cbefea24e1f0725824de829b6d3b4864e340b",
+  "coverage": {
+    "start_date": "2025-01-01",
+    "end_date": "2025-12-31",
+    "timezone": "UTC"
+  },
+  "model": "era5",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "Weather data by Open-Meteo.com; ERA5 reanalysis (Copernicus/ECMWF). Monthly averages computed by this project.",
+  "limitations": "One historical year, not a trip forecast or a multi-year climate normal. Grid-cell data, not direct observations at a hotel. Water temperature is not provided by this dataset.",
+  "coordinates_note": "Approximate city-centre coordinates curated for the demo; returned model-grid coordinates are retained separately.",
+  "locations": {
+    "sochi": {
+      "name": "Сочи",
+      "requested_coordinates": {
+        "latitude": 43.6028,
+        "longitude": 39.7342
+      },
+      "grid_coordinates": {
+        "latitude": 43.75,
+        "longitude": 39.75,
+        "elevation_m": 31.0
+      },
+      "source_url": "https://archive-api.open-meteo.com/v1/archive?latitude=43.6028&longitude=39.7342&start_date=2025-01-01&end_date=2025-12-31&daily=temperature_2m_mean&models=era5&timezone=UTC",
+      "monthly": {
+        "1": {
+          "air_mean_c": 7.9,
+          "days": 31
+        },
+        "2": {
+          "air_mean_c": 3.8,
+          "days": 28
+        },
+        "3": {
+          "air_mean_c": 12.3,
+          "days": 31
+        },
+        "4": {
+          "air_mean_c": 13.0,
+          "days": 30
+        },
+        "5": {
+          "air_mean_c": 18.1,
+          "days": 31
+        },
+        "6": {
+          "air_mean_c": 20.5,
+          "days": 30
+        },
+        "7": {
+          "air_mean_c": 26.1,
+          "days": 31
+        },
+        "8": {
+          "air_mean_c": 25.9,
+          "days": 31
+        },
+        "9": {
+          "air_mean_c": 20.8,
+          "days": 30
+        },
+        "10": {
+          "air_mean_c": 16.1,
+          "days": 31
+        },
+        "11": {
+          "air_mean_c": 15.4,
+          "days": 30
+        },
+        "12": {
+          "air_mean_c": 8.2,
+          "days": 31
+        }
+      }
+    },
+    "kazan": {
+      "name": "Казань",
+      "requested_coordinates": {
+        "latitude": 55.7961,
+        "longitude": 49.1064
+      },
+      "grid_coordinates": {
+        "latitude": 55.75,
+        "longitude": 49.0,
+        "elevation_m": 75.0
+      },
+      "source_url": "https://archive-api.open-meteo.com/v1/archive?latitude=55.7961&longitude=49.1064&start_date=2025-01-01&end_date=2025-12-31&daily=temperature_2m_mean&models=era5&timezone=UTC",
+      "monthly": {
+        "1": {
+          "air_mean_c": -4.0,
+          "days": 31
+        },
+        "2": {
+          "air_mean_c": -8.0,
+          "days": 28
+        },
+        "3": {
+          "air_mean_c": 1.2,
+          "days": 31
+        },
+        "4": {
+          "air_mean_c": 9.3,
+          "days": 30
+        },
+        "5": {
+          "air_mean_c": 14.3,
+          "days": 31
+        },
+        "6": {
+          "air_mean_c": 17.6,
+          "days": 30
+        },
+        "7": {
+          "air_mean_c": 20.1,
+          "days": 31
+        },
+        "8": {
+          "air_mean_c": 18.6,
+          "days": 31
+        },
+        "9": {
+          "air_mean_c": 12.8,
+          "days": 30
+        },
+        "10": {
+          "air_mean_c": 6.8,
+          "days": 31
+        },
+        "11": {
+          "air_mean_c": 2.8,
+          "days": 30
+        },
+        "12": {
+          "air_mean_c": -5.7,
+          "days": 31
+        }
+      }
+    },
+    "petersburg": {
+      "name": "Санкт-Петербург",
+      "requested_coordinates": {
+        "latitude": 59.9343,
+        "longitude": 30.3351
+      },
+      "grid_coordinates": {
+        "latitude": 60.0,
+        "longitude": 30.25,
+        "elevation_m": 17.0
+      },
+      "source_url": "https://archive-api.open-meteo.com/v1/archive?latitude=59.9343&longitude=30.3351&start_date=2025-01-01&end_date=2025-12-31&daily=temperature_2m_mean&models=era5&timezone=UTC",
+      "monthly": {
+        "1": {
+          "air_mean_c": -1.2,
+          "days": 31
+        },
+        "2": {
+          "air_mean_c": -5.3,
+          "days": 28
+        },
+        "3": {
+          "air_mean_c": 1.8,
+          "days": 31
+        },
+        "4": {
+          "air_mean_c": 4.9,
+          "days": 30
+        },
+        "5": {
+          "air_mean_c": 9.8,
+          "days": 31
+        },
+        "6": {
+          "air_mean_c": 14.6,
+          "days": 30
+        },
+        "7": {
+          "air_mean_c": 20.5,
+          "days": 31
+        },
+        "8": {
+          "air_mean_c": 16.2,
+          "days": 31
+        },
+        "9": {
+          "air_mean_c": 13.8,
+          "days": 30
+        },
+        "10": {
+          "air_mean_c": 6.4,
+          "days": 31
+        },
+        "11": {
+          "air_mean_c": 2.9,
+          "days": 30
+        },
+        "12": {
+          "air_mean_c": -0.2,
+          "days": 31
+        }
+      }
+    },
+    "kaliningrad": {
+      "name": "Калининград",
+      "requested_coordinates": {
+        "latitude": 54.7104,
+        "longitude": 20.4522
+      },
+      "grid_coordinates": {
+        "latitude": 54.75,
+        "longitude": 20.5,
+        "elevation_m": 11.0
+      },
+      "source_url": "https://archive-api.open-meteo.com/v1/archive?latitude=54.7104&longitude=20.4522&start_date=2025-01-01&end_date=2025-12-31&daily=temperature_2m_mean&models=era5&timezone=UTC",
+      "monthly": {
+        "1": {
+          "air_mean_c": 2.9,
+          "days": 31
+        },
+        "2": {
+          "air_mean_c": -1.0,
+          "days": 28
+        },
+        "3": {
+          "air_mean_c": 5.5,
+          "days": 31
+        },
+        "4": {
+          "air_mean_c": 9.1,
+          "days": 30
+        },
+        "5": {
+          "air_mean_c": 9.9,
+          "days": 31
+        },
+        "6": {
+          "air_mean_c": 15.7,
+          "days": 30
+        },
+        "7": {
+          "air_mean_c": 18.6,
+          "days": 31
+        },
+        "8": {
+          "air_mean_c": 17.2,
+          "days": 31
+        },
+        "9": {
+          "air_mean_c": 15.5,
+          "days": 30
+        },
+        "10": {
+          "air_mean_c": 8.8,
+          "days": 31
+        },
+        "11": {
+          "air_mean_c": 3.9,
+          "days": 30
+        },
+        "12": {
+          "air_mean_c": 3.4,
+          "days": 31
+        }
+      }
+    },
+    "murmansk": {
+      "name": "Мурманск",
+      "requested_coordinates": {
+        "latitude": 68.9585,
+        "longitude": 33.0827
+      },
+      "grid_coordinates": {
+        "latitude": 69.0,
+        "longitude": 33.0,
+        "elevation_m": 46.0
+      },
+      "source_url": "https://archive-api.open-meteo.com/v1/archive?latitude=68.9585&longitude=33.0827&start_date=2025-01-01&end_date=2025-12-31&daily=temperature_2m_mean&models=era5&timezone=UTC",
+      "monthly": {
+        "1": {
+          "air_mean_c": -9.9,
+          "days": 31
+        },
+        "2": {
+          "air_mean_c": -3.6,
+          "days": 28
+        },
+        "3": {
+          "air_mean_c": -3.0,
+          "days": 31
+        },
+        "4": {
+          "air_mean_c": -1.6,
+          "days": 30
+        },
+        "5": {
+          "air_mean_c": 6.8,
+          "days": 31
+        },
+        "6": {
+          "air_mean_c": 10.2,
+          "days": 30
+        },
+        "7": {
+          "air_mean_c": 14.2,
+          "days": 31
+        },
+        "8": {
+          "air_mean_c": 14.5,
+          "days": 31
+        },
+        "9": {
+          "air_mean_c": 11.8,
+          "days": 30
+        },
+        "10": {
+          "air_mean_c": 4.6,
+          "days": 31
+        },
+        "11": {
+          "air_mean_c": -4.2,
+          "days": 30
+        },
+        "12": {
+          "air_mean_c": -6.3,
+          "days": 31
+        }
+      }
+    },
+    "arkhyz": {
+      "name": "Архыз",
+      "requested_coordinates": {
+        "latitude": 43.5653,
+        "longitude": 41.2782
+      },
+      "grid_coordinates": {
+        "latitude": 43.5,
+        "longitude": 41.25,
+        "elevation_m": 1473.0
+      },
+      "source_url": "https://archive-api.open-meteo.com/v1/archive?latitude=43.5653&longitude=41.2782&start_date=2025-01-01&end_date=2025-12-31&daily=temperature_2m_mean&models=era5&timezone=UTC",
+      "monthly": {
+        "1": {
+          "air_mean_c": -0.1,
+          "days": 31
+        },
+        "2": {
+          "air_mean_c": -5.4,
+          "days": 28
+        },
+        "3": {
+          "air_mean_c": 4.5,
+          "days": 31
+        },
+        "4": {
+          "air_mean_c": 5.6,
+          "days": 30
+        },
+        "5": {
+          "air_mean_c": 11.2,
+          "days": 31
+        },
+        "6": {
+          "air_mean_c": 14.0,
+          "days": 30
+        },
+        "7": {
+          "air_mean_c": 18.9,
+          "days": 31
+        },
+        "8": {
+          "air_mean_c": 19.0,
+          "days": 31
+        },
+        "9": {
+          "air_mean_c": 13.3,
+          "days": 30
+        },
+        "10": {
+          "air_mean_c": 7.8,
+          "days": 31
+        },
+        "11": {
+          "air_mean_c": 7.2,
+          "days": 30
+        },
+        "12": {
+          "air_mean_c": -0.7,
+          "days": 31
+        }
+      }
+    },
+    "istanbul": {
+      "name": "Стамбул",
+      "requested_coordinates": {
+        "latitude": 41.0082,
+        "longitude": 28.9784
+      },
+      "grid_coordinates": {
+        "latitude": 41.0,
+        "longitude": 29.0,
+        "elevation_m": 36.0
+      },
+      "source_url": "https://archive-api.open-meteo.com/v1/archive?latitude=41.0082&longitude=28.9784&start_date=2025-01-01&end_date=2025-12-31&daily=temperature_2m_mean&models=era5&timezone=UTC",
+      "monthly": {
+        "1": {
+          "air_mean_c": 9.4,
+          "days": 31
+        },
+        "2": {
+          "air_mean_c": 5.4,
+          "days": 28
+        },
+        "3": {
+          "air_mean_c": 10.8,
+          "days": 31
+        },
+        "4": {
+          "air_mean_c": 11.0,
+          "days": 30
+        },
+        "5": {
+          "air_mean_c": 16.9,
+          "days": 31
+        },
+        "6": {
+          "air_mean_c": 22.6,
+          "days": 30
+        },
+        "7": {
+          "air_mean_c": 26.0,
+          "days": 31
+        },
+        "8": {
+          "air_mean_c": 25.0,
+          "days": 31
+        },
+        "9": {
+          "air_mean_c": 22.0,
+          "days": 30
+        },
+        "10": {
+          "air_mean_c": 17.1,
+          "days": 31
+        },
+        "11": {
+          "air_mean_c": 15.9,
+          "days": 30
+        },
+        "12": {
+          "air_mean_c": 10.2,
+          "days": 31
+        }
+      }
+    },
+    "antalya": {
+      "name": "Анталья",
+      "requested_coordinates": {
+        "latitude": 36.8969,
+        "longitude": 30.7133
+      },
+      "grid_coordinates": {
+        "latitude": 37.0,
+        "longitude": 30.75,
+        "elevation_m": 53.0
+      },
+      "source_url": "https://archive-api.open-meteo.com/v1/archive?latitude=36.8969&longitude=30.7133&start_date=2025-01-01&end_date=2025-12-31&daily=temperature_2m_mean&models=era5&timezone=UTC",
+      "monthly": {
+        "1": {
+          "air_mean_c": 12.7,
+          "days": 31
+        },
+        "2": {
+          "air_mean_c": 9.6,
+          "days": 28
+        },
+        "3": {
+          "air_mean_c": 16.0,
+          "days": 31
+        },
+        "4": {
+          "air_mean_c": 17.1,
+          "days": 30
+        },
+        "5": {
+          "air_mean_c": 22.5,
+          "days": 31
+        },
+        "6": {
+          "air_mean_c": 29.7,
+          "days": 30
+        },
+        "7": {
+          "air_mean_c": 31.8,
+          "days": 31
+        },
+        "8": {
+          "air_mean_c": 31.6,
+          "days": 31
+        },
+        "9": {
+          "air_mean_c": 28.1,
+          "days": 30
+        },
+        "10": {
+          "air_mean_c": 20.7,
+          "days": 31
+        },
+        "11": {
+          "air_mean_c": 17.8,
+          "days": 30
+        },
+        "12": {
+          "air_mean_c": 12.7,
+          "days": 31
+        }
+      }
+    },
+    "dubai": {
+      "name": "Дубай",
+      "requested_coordinates": {
+        "latitude": 25.2048,
+        "longitude": 55.2708
+      },
+      "grid_coordinates": {
+        "latitude": 25.0,
+        "longitude": 55.25,
+        "elevation_m": 6.0
+      },
+      "source_url": "https://archive-api.open-meteo.com/v1/archive?latitude=25.2048&longitude=55.2708&start_date=2025-01-01&end_date=2025-12-31&daily=temperature_2m_mean&models=era5&timezone=UTC",
+      "monthly": {
+        "1": {
+          "air_mean_c": 19.8,
+          "days": 31
+        },
+        "2": {
+          "air_mean_c": 22.1,
+          "days": 28
+        },
+        "3": {
+          "air_mean_c": 25.1,
+          "days": 31
+        },
+        "4": {
+          "air_mean_c": 30.2,
+          "days": 30
+        },
+        "5": {
+          "air_mean_c": 33.4,
+          "days": 31
+        },
+        "6": {
+          "air_mean_c": 34.7,
+          "days": 30
+        },
+        "7": {
+          "air_mean_c": 37.1,
+          "days": 31
+        },
+        "8": {
+          "air_mean_c": 37.6,
+          "days": 31
+        },
+        "9": {
+          "air_mean_c": 34.6,
+          "days": 30
+        },
+        "10": {
+          "air_mean_c": 30.7,
+          "days": 31
+        },
+        "11": {
+          "air_mean_c": 25.8,
+          "days": 30
+        },
+        "12": {
+          "air_mean_c": 22.4,
+          "days": 31
+        }
+      }
+    },
+    "phuket": {
+      "name": "Пхукет",
+      "requested_coordinates": {
+        "latitude": 7.8804,
+        "longitude": 98.3923
+      },
+      "grid_coordinates": {
+        "latitude": 8.0,
+        "longitude": 98.5,
+        "elevation_m": 6.0
+      },
+      "source_url": "https://archive-api.open-meteo.com/v1/archive?latitude=7.8804&longitude=98.3923&start_date=2025-01-01&end_date=2025-12-31&daily=temperature_2m_mean&models=era5&timezone=UTC",
+      "monthly": {
+        "1": {
+          "air_mean_c": 26.9,
+          "days": 31
+        },
+        "2": {
+          "air_mean_c": 27.5,
+          "days": 28
+        },
+        "3": {
+          "air_mean_c": 28.1,
+          "days": 31
+        },
+        "4": {
+          "air_mean_c": 27.8,
+          "days": 30
+        },
+        "5": {
+          "air_mean_c": 28.1,
+          "days": 31
+        },
+        "6": {
+          "air_mean_c": 28.1,
+          "days": 30
+        },
+        "7": {
+          "air_mean_c": 28.1,
+          "days": 31
+        },
+        "8": {
+          "air_mean_c": 27.6,
+          "days": 31
+        },
+        "9": {
+          "air_mean_c": 27.3,
+          "days": 30
+        },
+        "10": {
+          "air_mean_c": 27.1,
+          "days": 31
+        },
+        "11": {
+          "air_mean_c": 26.4,
+          "days": 30
+        },
+        "12": {
+          "air_mean_c": 26.9,
+          "days": 31
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1244 @@
+{
+  "schema_version": 1,
+  "data_source": "synthetic",
+  "provenance": {
+    "kind": "synthetic",
+    "source": "data/catalog.json",
+    "description": "Все отели, цены, расписания, условия и погодные значения вымышлены для демонстрации. Географические названия и часовые пояса служат только ориентиром. Живой доступности и реального бронирования нет.",
+    "generated_schedules": "Прямые демонстрационные маршруты с прибытием в 10:00 местного времени и обратным отправлением в 17:00."
+  },
+  "origins": [
+    {
+      "name": "Москва",
+      "aliases": [
+        "москва",
+        "moscow",
+        "мск"
+      ],
+      "timezone": "Europe/Moscow",
+      "flight_factor": 1.0,
+      "rail_factor": 1.0
+    },
+    {
+      "name": "Санкт-Петербург",
+      "aliases": [
+        "санкт-петербург",
+        "питер",
+        "спб",
+        "saint petersburg"
+      ],
+      "timezone": "Europe/Moscow",
+      "flight_factor": 1.15,
+      "rail_factor": 1.15
+    },
+    {
+      "name": "Новосибирск",
+      "aliases": [
+        "новосибирск",
+        "nsk",
+        "novosibirsk"
+      ],
+      "timezone": "Asia/Novosibirsk",
+      "flight_factor": 1.6,
+      "rail_factor": 2.2
+    },
+    {
+      "name": "Екатеринбург",
+      "aliases": [
+        "екатеринбург",
+        "екб",
+        "yekaterinburg"
+      ],
+      "timezone": "Asia/Yekaterinburg",
+      "flight_factor": 1.25,
+      "rail_factor": 1.6
+    },
+    {
+      "name": "Казань",
+      "aliases": [
+        "казань",
+        "kazan"
+      ],
+      "timezone": "Europe/Moscow",
+      "flight_factor": 1.1,
+      "rail_factor": 1.2
+    }
+  ],
+  "destinations": [
+    {
+      "id": "sochi",
+      "name": "Сочи",
+      "aliases": [
+        "сочи",
+        "sochi"
+      ],
+      "country": "Россия",
+      "timezone": "Europe/Moscow",
+      "themes": [
+        "море",
+        "семья",
+        "природа"
+      ],
+      "air_by_month": [
+        10,
+        11,
+        13,
+        17,
+        21,
+        25,
+        28,
+        28,
+        25,
+        21,
+        16,
+        12
+      ],
+      "water_by_month": [
+        10,
+        9,
+        10,
+        12,
+        17,
+        22,
+        25,
+        26,
+        24,
+        20,
+        16,
+        12
+      ],
+      "transport": [
+        {
+          "mode": "flight",
+          "duration_hours": 3.5,
+          "round_trip_per_adult_rub": 22000,
+          "baggage_kg": 20,
+          "pet_surcharge_roundtrip_rub": 6000,
+          "pet_max_kg": 8,
+          "accessible": true
+        },
+        {
+          "mode": "rail",
+          "duration_hours": 23,
+          "round_trip_per_adult_rub": 10500,
+          "baggage_kg": 36,
+          "pet_surcharge_roundtrip_rub": 2500,
+          "pet_max_kg": 20,
+          "accessible": true
+        }
+      ],
+      "hotels": [
+        {
+          "id": "sochi-1",
+          "name": "Демо «Сочи: Городской сад»",
+          "stars": 3,
+          "rating": 8.2,
+          "nightly_room_rub": 4600,
+          "max_occupancy": 3,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": true,
+          "pet_fee_per_night_rub": 500,
+          "pet_max_kg": 8,
+          "accessible": false,
+          "meal": "none",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board",
+            "all_inclusive"
+          ],
+          "refundable": false,
+          "free_cancellation_days_before": null,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 35,
+          "transfer_one_way_rub": 2400,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 1.5,
+          "description": "Вымышленный компактный отель рядом с центром; есть ступени.",
+          "transfer_accessible": false
+        },
+        {
+          "id": "sochi-2",
+          "name": "Демо «Сочи: Семейный парк»",
+          "stars": 4,
+          "rating": 8.9,
+          "nightly_room_rub": 5750,
+          "max_occupancy": 4,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": true,
+          "pet_fee_per_night_rub": 700,
+          "pet_max_kg": 15,
+          "accessible": true,
+          "meal": "breakfast",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board",
+            "all_inclusive"
+          ],
+          "refundable": true,
+          "free_cancellation_days_before": 7,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 50,
+          "transfer_one_way_rub": 2700,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 5,
+          "description": "Вымышленный семейный отель: доступный вход и адаптированный номер.",
+          "transfer_accessible": true
+        }
+      ]
+    },
+    {
+      "id": "kazan",
+      "name": "Казань",
+      "aliases": [
+        "казань",
+        "kazan"
+      ],
+      "country": "Россия",
+      "timezone": "Europe/Moscow",
+      "themes": [
+        "город",
+        "экскурсии",
+        "семья"
+      ],
+      "air_by_month": [
+        -9,
+        -7,
+        -1,
+        9,
+        18,
+        23,
+        25,
+        23,
+        16,
+        8,
+        0,
+        -6
+      ],
+      "water_by_month": null,
+      "transport": [
+        {
+          "mode": "flight",
+          "duration_hours": 1.6,
+          "round_trip_per_adult_rub": 11000,
+          "baggage_kg": 20,
+          "pet_surcharge_roundtrip_rub": 6000,
+          "pet_max_kg": 8,
+          "accessible": true
+        },
+        {
+          "mode": "rail",
+          "duration_hours": 12,
+          "round_trip_per_adult_rub": 6000,
+          "baggage_kg": 36,
+          "pet_surcharge_roundtrip_rub": 2500,
+          "pet_max_kg": 20,
+          "accessible": true
+        }
+      ],
+      "hotels": [
+        {
+          "id": "kazan-1",
+          "name": "Демо «Казань: Городской сад»",
+          "stars": 3,
+          "rating": 8.2,
+          "nightly_room_rub": 3300,
+          "max_occupancy": 3,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": true,
+          "pet_fee_per_night_rub": 500,
+          "pet_max_kg": 8,
+          "accessible": false,
+          "meal": "none",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board"
+          ],
+          "refundable": false,
+          "free_cancellation_days_before": null,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 30,
+          "transfer_one_way_rub": 1200,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 1.5,
+          "description": "Вымышленный компактный отель рядом с центром; есть ступени.",
+          "transfer_accessible": false
+        },
+        {
+          "id": "kazan-2",
+          "name": "Демо «Казань: Семейный парк»",
+          "stars": 4,
+          "rating": 8.9,
+          "nightly_room_rub": 4125,
+          "max_occupancy": 4,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": true,
+          "pet_fee_per_night_rub": 700,
+          "pet_max_kg": 15,
+          "accessible": true,
+          "meal": "breakfast",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board"
+          ],
+          "refundable": true,
+          "free_cancellation_days_before": 7,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 45,
+          "transfer_one_way_rub": 1500,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 5,
+          "description": "Вымышленный семейный отель: доступный вход и адаптированный номер.",
+          "transfer_accessible": true
+        }
+      ]
+    },
+    {
+      "id": "petersburg",
+      "name": "Санкт-Петербург",
+      "aliases": [
+        "санкт-петербург",
+        "питер",
+        "спб",
+        "saint petersburg"
+      ],
+      "country": "Россия",
+      "timezone": "Europe/Moscow",
+      "themes": [
+        "город",
+        "музеи",
+        "романтика"
+      ],
+      "air_by_month": [
+        -4,
+        -4,
+        1,
+        8,
+        15,
+        20,
+        23,
+        21,
+        15,
+        8,
+        2,
+        -2
+      ],
+      "water_by_month": null,
+      "transport": [
+        {
+          "mode": "flight",
+          "duration_hours": 1.5,
+          "round_trip_per_adult_rub": 12000,
+          "baggage_kg": 20,
+          "pet_surcharge_roundtrip_rub": 6000,
+          "pet_max_kg": 8,
+          "accessible": true
+        },
+        {
+          "mode": "rail",
+          "duration_hours": 4,
+          "round_trip_per_adult_rub": 8000,
+          "baggage_kg": 36,
+          "pet_surcharge_roundtrip_rub": 2500,
+          "pet_max_kg": 20,
+          "accessible": true
+        }
+      ],
+      "hotels": [
+        {
+          "id": "petersburg-1",
+          "name": "Демо «Санкт-Петербург: Городской сад»",
+          "stars": 3,
+          "rating": 8.2,
+          "nightly_room_rub": 4100,
+          "max_occupancy": 3,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": true,
+          "pet_fee_per_night_rub": 500,
+          "pet_max_kg": 8,
+          "accessible": false,
+          "meal": "none",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board"
+          ],
+          "refundable": false,
+          "free_cancellation_days_before": null,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 35,
+          "transfer_one_way_rub": 1500,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 1.5,
+          "description": "Вымышленный компактный отель рядом с центром; есть ступени.",
+          "transfer_accessible": false
+        },
+        {
+          "id": "petersburg-2",
+          "name": "Демо «Санкт-Петербург: Семейный парк»",
+          "stars": 4,
+          "rating": 8.9,
+          "nightly_room_rub": 5125,
+          "max_occupancy": 4,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": true,
+          "pet_fee_per_night_rub": 700,
+          "pet_max_kg": 15,
+          "accessible": true,
+          "meal": "breakfast",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board"
+          ],
+          "refundable": true,
+          "free_cancellation_days_before": 7,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 50,
+          "transfer_one_way_rub": 1800,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 5,
+          "description": "Вымышленный семейный отель: доступный вход и адаптированный номер.",
+          "transfer_accessible": true
+        }
+      ]
+    },
+    {
+      "id": "kaliningrad",
+      "name": "Калининград",
+      "aliases": [
+        "калининград",
+        "kaliningrad"
+      ],
+      "country": "Россия",
+      "timezone": "Europe/Kaliningrad",
+      "themes": [
+        "город",
+        "море",
+        "романтика"
+      ],
+      "air_by_month": [
+        0,
+        1,
+        5,
+        11,
+        17,
+        20,
+        23,
+        23,
+        18,
+        12,
+        6,
+        2
+      ],
+      "water_by_month": [
+        4,
+        3,
+        4,
+        6,
+        11,
+        16,
+        19,
+        20,
+        17,
+        13,
+        9,
+        6
+      ],
+      "transport": [
+        {
+          "mode": "flight",
+          "duration_hours": 2.5,
+          "round_trip_per_adult_rub": 18000,
+          "baggage_kg": 20,
+          "pet_surcharge_roundtrip_rub": 6000,
+          "pet_max_kg": 8,
+          "accessible": true
+        },
+        {
+          "mode": "rail",
+          "duration_hours": 20,
+          "round_trip_per_adult_rub": 9000,
+          "baggage_kg": 36,
+          "pet_surcharge_roundtrip_rub": 2500,
+          "pet_max_kg": 20,
+          "accessible": true
+        }
+      ],
+      "hotels": [
+        {
+          "id": "kaliningrad-1",
+          "name": "Демо «Калининград: Городской сад»",
+          "stars": 3,
+          "rating": 8.2,
+          "nightly_room_rub": 3800,
+          "max_occupancy": 3,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": false,
+          "pet_fee_per_night_rub": 500,
+          "pet_max_kg": 8,
+          "accessible": false,
+          "meal": "none",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board"
+          ],
+          "refundable": false,
+          "free_cancellation_days_before": null,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 35,
+          "transfer_one_way_rub": 1600,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 1.5,
+          "description": "Вымышленный компактный отель рядом с центром; есть ступени.",
+          "transfer_accessible": false
+        },
+        {
+          "id": "kaliningrad-2",
+          "name": "Демо «Калининград: Семейный парк»",
+          "stars": 4,
+          "rating": 8.9,
+          "nightly_room_rub": 4750,
+          "max_occupancy": 4,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": true,
+          "pet_fee_per_night_rub": 700,
+          "pet_max_kg": 15,
+          "accessible": true,
+          "meal": "breakfast",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board"
+          ],
+          "refundable": true,
+          "free_cancellation_days_before": 7,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 50,
+          "transfer_one_way_rub": 1900,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 5,
+          "description": "Вымышленный семейный отель: доступный вход и адаптированный номер.",
+          "transfer_accessible": true
+        }
+      ]
+    },
+    {
+      "id": "murmansk",
+      "name": "Мурманск",
+      "aliases": [
+        "мурманск",
+        "murmansk"
+      ],
+      "country": "Россия",
+      "timezone": "Europe/Moscow",
+      "themes": [
+        "северное сияние",
+        "природа",
+        "снег"
+      ],
+      "air_by_month": [
+        -10,
+        -9,
+        -5,
+        0,
+        6,
+        12,
+        16,
+        13,
+        8,
+        1,
+        -5,
+        -8
+      ],
+      "water_by_month": null,
+      "transport": [
+        {
+          "mode": "flight",
+          "duration_hours": 2.5,
+          "round_trip_per_adult_rub": 17000,
+          "baggage_kg": 20,
+          "pet_surcharge_roundtrip_rub": 6000,
+          "pet_max_kg": 8,
+          "accessible": true
+        },
+        {
+          "mode": "rail",
+          "duration_hours": 35,
+          "round_trip_per_adult_rub": 9000,
+          "baggage_kg": 36,
+          "pet_surcharge_roundtrip_rub": 2500,
+          "pet_max_kg": 20,
+          "accessible": true
+        }
+      ],
+      "hotels": [
+        {
+          "id": "murmansk-1",
+          "name": "Демо «Мурманск: Городской сад»",
+          "stars": 3,
+          "rating": 8.2,
+          "nightly_room_rub": 3900,
+          "max_occupancy": 3,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": false,
+          "pet_fee_per_night_rub": 500,
+          "pet_max_kg": 8,
+          "accessible": false,
+          "meal": "none",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board"
+          ],
+          "refundable": false,
+          "free_cancellation_days_before": null,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 40,
+          "transfer_one_way_rub": 2000,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 1.5,
+          "description": "Вымышленный компактный отель рядом с центром; есть ступени.",
+          "transfer_accessible": false
+        },
+        {
+          "id": "murmansk-2",
+          "name": "Демо «Мурманск: Семейный парк»",
+          "stars": 4,
+          "rating": 8.9,
+          "nightly_room_rub": 4875,
+          "max_occupancy": 4,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": true,
+          "pet_fee_per_night_rub": 700,
+          "pet_max_kg": 15,
+          "accessible": true,
+          "meal": "breakfast",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board"
+          ],
+          "refundable": true,
+          "free_cancellation_days_before": 7,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 55,
+          "transfer_one_way_rub": 2300,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 5,
+          "description": "Вымышленный семейный отель: доступный вход и адаптированный номер.",
+          "transfer_accessible": true
+        }
+      ]
+    },
+    {
+      "id": "arkhyz",
+      "name": "Архыз",
+      "aliases": [
+        "архыз",
+        "arkhyz",
+        "горы"
+      ],
+      "country": "Россия",
+      "timezone": "Europe/Moscow",
+      "themes": [
+        "горы",
+        "снег",
+        "природа",
+        "активно"
+      ],
+      "air_by_month": [
+        -3,
+        -2,
+        2,
+        9,
+        15,
+        19,
+        22,
+        22,
+        17,
+        11,
+        4,
+        -1
+      ],
+      "water_by_month": null,
+      "transport": [
+        {
+          "mode": "flight",
+          "duration_hours": 3.2,
+          "round_trip_per_adult_rub": 21000,
+          "baggage_kg": 20,
+          "pet_surcharge_roundtrip_rub": 6000,
+          "pet_max_kg": 8,
+          "accessible": true
+        },
+        {
+          "mode": "rail",
+          "duration_hours": 27,
+          "round_trip_per_adult_rub": 11000,
+          "baggage_kg": 36,
+          "pet_surcharge_roundtrip_rub": 2500,
+          "pet_max_kg": 20,
+          "accessible": true
+        }
+      ],
+      "hotels": [
+        {
+          "id": "arkhyz-1",
+          "name": "Демо «Архыз: Городской сад»",
+          "stars": 3,
+          "rating": 8.2,
+          "nightly_room_rub": 5600,
+          "max_occupancy": 3,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": false,
+          "pet_fee_per_night_rub": 500,
+          "pet_max_kg": 8,
+          "accessible": false,
+          "meal": "none",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board"
+          ],
+          "refundable": false,
+          "free_cancellation_days_before": null,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 180,
+          "transfer_one_way_rub": 6500,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 1.5,
+          "description": "Вымышленный компактный отель рядом с центром; есть ступени.",
+          "transfer_accessible": false
+        },
+        {
+          "id": "arkhyz-2",
+          "name": "Демо «Архыз: Семейный парк»",
+          "stars": 4,
+          "rating": 8.9,
+          "nightly_room_rub": 7000,
+          "max_occupancy": 4,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": true,
+          "pet_fee_per_night_rub": 700,
+          "pet_max_kg": 15,
+          "accessible": true,
+          "meal": "breakfast",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board"
+          ],
+          "refundable": true,
+          "free_cancellation_days_before": 7,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 195,
+          "transfer_one_way_rub": 6800,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 5,
+          "description": "Вымышленный семейный отель: доступный вход и адаптированный номер.",
+          "transfer_accessible": true
+        }
+      ]
+    },
+    {
+      "id": "istanbul",
+      "name": "Стамбул",
+      "aliases": [
+        "стамбул",
+        "istanbul"
+      ],
+      "country": "Турция",
+      "timezone": "Europe/Istanbul",
+      "themes": [
+        "город",
+        "экскурсии",
+        "романтика"
+      ],
+      "air_by_month": [
+        9,
+        10,
+        12,
+        17,
+        22,
+        27,
+        30,
+        30,
+        26,
+        21,
+        16,
+        11
+      ],
+      "water_by_month": [
+        9,
+        8,
+        9,
+        11,
+        16,
+        21,
+        24,
+        24,
+        22,
+        18,
+        14,
+        11
+      ],
+      "transport": [
+        {
+          "mode": "flight",
+          "duration_hours": 5.0,
+          "round_trip_per_adult_rub": 35000,
+          "baggage_kg": 20,
+          "pet_surcharge_roundtrip_rub": 6000,
+          "pet_max_kg": 8,
+          "accessible": true
+        }
+      ],
+      "hotels": [
+        {
+          "id": "istanbul-1",
+          "name": "Демо «Стамбул: Городской сад»",
+          "stars": 3,
+          "rating": 8.2,
+          "nightly_room_rub": 6000,
+          "max_occupancy": 3,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": false,
+          "pet_fee_per_night_rub": 500,
+          "pet_max_kg": 8,
+          "accessible": false,
+          "meal": "none",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board"
+          ],
+          "refundable": false,
+          "free_cancellation_days_before": null,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 55,
+          "transfer_one_way_rub": 3800,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 1.5,
+          "description": "Вымышленный компактный отель рядом с центром; есть ступени.",
+          "transfer_accessible": false
+        },
+        {
+          "id": "istanbul-2",
+          "name": "Демо «Стамбул: Семейный парк»",
+          "stars": 4,
+          "rating": 8.9,
+          "nightly_room_rub": 7500,
+          "max_occupancy": 4,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": true,
+          "pet_fee_per_night_rub": 700,
+          "pet_max_kg": 15,
+          "accessible": true,
+          "meal": "breakfast",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board"
+          ],
+          "refundable": true,
+          "free_cancellation_days_before": 7,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 70,
+          "transfer_one_way_rub": 4100,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 5,
+          "description": "Вымышленный семейный отель: доступный вход и адаптированный номер.",
+          "transfer_accessible": true
+        }
+      ]
+    },
+    {
+      "id": "antalya",
+      "name": "Анталья",
+      "aliases": [
+        "анталья",
+        "анталия",
+        "antalya"
+      ],
+      "country": "Турция",
+      "timezone": "Europe/Istanbul",
+      "themes": [
+        "море",
+        "семья",
+        "спокойно"
+      ],
+      "air_by_month": [
+        15,
+        16,
+        18,
+        22,
+        27,
+        31,
+        34,
+        34,
+        30,
+        26,
+        21,
+        16
+      ],
+      "water_by_month": [
+        17,
+        17,
+        17,
+        18,
+        21,
+        25,
+        28,
+        29,
+        27,
+        24,
+        21,
+        18
+      ],
+      "transport": [
+        {
+          "mode": "flight",
+          "duration_hours": 4.8,
+          "round_trip_per_adult_rub": 38000,
+          "baggage_kg": 20,
+          "pet_surcharge_roundtrip_rub": 6000,
+          "pet_max_kg": 8,
+          "accessible": true
+        }
+      ],
+      "hotels": [
+        {
+          "id": "antalya-1",
+          "name": "Демо «Анталья: Городской сад»",
+          "stars": 3,
+          "rating": 8.2,
+          "nightly_room_rub": 6200,
+          "max_occupancy": 3,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": false,
+          "pet_fee_per_night_rub": 500,
+          "pet_max_kg": 8,
+          "accessible": false,
+          "meal": "none",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board",
+            "all_inclusive"
+          ],
+          "refundable": false,
+          "free_cancellation_days_before": null,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 45,
+          "transfer_one_way_rub": 3200,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 1.5,
+          "description": "Вымышленный компактный отель рядом с центром; есть ступени.",
+          "transfer_accessible": false
+        },
+        {
+          "id": "antalya-2",
+          "name": "Демо «Анталья: Семейный парк»",
+          "stars": 4,
+          "rating": 8.9,
+          "nightly_room_rub": 7750,
+          "max_occupancy": 4,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": true,
+          "pet_fee_per_night_rub": 700,
+          "pet_max_kg": 15,
+          "accessible": true,
+          "meal": "breakfast",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board",
+            "all_inclusive"
+          ],
+          "refundable": true,
+          "free_cancellation_days_before": 7,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 60,
+          "transfer_one_way_rub": 3500,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 5,
+          "description": "Вымышленный семейный отель: доступный вход и адаптированный номер.",
+          "transfer_accessible": true
+        }
+      ]
+    },
+    {
+      "id": "dubai",
+      "name": "Дубай",
+      "aliases": [
+        "дубай",
+        "дубаи",
+        "dubai"
+      ],
+      "country": "ОАЭ",
+      "timezone": "Asia/Dubai",
+      "themes": [
+        "море",
+        "город",
+        "шопинг"
+      ],
+      "air_by_month": [
+        25,
+        26,
+        29,
+        33,
+        38,
+        40,
+        41,
+        41,
+        39,
+        35,
+        30,
+        26
+      ],
+      "water_by_month": [
+        23,
+        22,
+        23,
+        25,
+        29,
+        31,
+        33,
+        33,
+        32,
+        30,
+        27,
+        25
+      ],
+      "transport": [
+        {
+          "mode": "flight",
+          "duration_hours": 5.5,
+          "round_trip_per_adult_rub": 49000,
+          "baggage_kg": 20,
+          "pet_surcharge_roundtrip_rub": 6000,
+          "pet_max_kg": 8,
+          "accessible": true
+        }
+      ],
+      "hotels": [
+        {
+          "id": "dubai-1",
+          "name": "Демо «Дубай: Городской сад»",
+          "stars": 3,
+          "rating": 8.2,
+          "nightly_room_rub": 8500,
+          "max_occupancy": 3,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": false,
+          "pet_fee_per_night_rub": 500,
+          "pet_max_kg": 8,
+          "accessible": false,
+          "meal": "none",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board"
+          ],
+          "refundable": false,
+          "free_cancellation_days_before": null,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 35,
+          "transfer_one_way_rub": 4500,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 1.5,
+          "description": "Вымышленный компактный отель рядом с центром; есть ступени.",
+          "transfer_accessible": false
+        },
+        {
+          "id": "dubai-2",
+          "name": "Демо «Дубай: Семейный парк»",
+          "stars": 4,
+          "rating": 8.9,
+          "nightly_room_rub": 10625,
+          "max_occupancy": 4,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": true,
+          "pet_fee_per_night_rub": 700,
+          "pet_max_kg": 15,
+          "accessible": true,
+          "meal": "breakfast",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board"
+          ],
+          "refundable": true,
+          "free_cancellation_days_before": 7,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 50,
+          "transfer_one_way_rub": 4800,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 5,
+          "description": "Вымышленный семейный отель: доступный вход и адаптированный номер.",
+          "transfer_accessible": true
+        }
+      ]
+    },
+    {
+      "id": "phuket",
+      "name": "Пхукет",
+      "aliases": [
+        "пхукет",
+        "phuket",
+        "таиланд"
+      ],
+      "country": "Таиланд",
+      "timezone": "Asia/Bangkok",
+      "themes": [
+        "море",
+        "природа",
+        "спокойно"
+      ],
+      "air_by_month": [
+        30,
+        31,
+        32,
+        33,
+        32,
+        31,
+        31,
+        31,
+        30,
+        30,
+        30,
+        30
+      ],
+      "water_by_month": [
+        28,
+        28,
+        29,
+        30,
+        30,
+        29,
+        29,
+        29,
+        29,
+        29,
+        29,
+        28
+      ],
+      "transport": [
+        {
+          "mode": "flight",
+          "duration_hours": 9.5,
+          "round_trip_per_adult_rub": 73000,
+          "baggage_kg": 20,
+          "pet_surcharge_roundtrip_rub": 6000,
+          "pet_max_kg": 8,
+          "accessible": true
+        }
+      ],
+      "hotels": [
+        {
+          "id": "phuket-1",
+          "name": "Демо «Пхукет: Городской сад»",
+          "stars": 3,
+          "rating": 8.2,
+          "nightly_room_rub": 6700,
+          "max_occupancy": 3,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": false,
+          "pet_fee_per_night_rub": 500,
+          "pet_max_kg": 8,
+          "accessible": false,
+          "meal": "none",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board",
+            "all_inclusive"
+          ],
+          "refundable": false,
+          "free_cancellation_days_before": null,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 65,
+          "transfer_one_way_rub": 4200,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 1.5,
+          "description": "Вымышленный компактный отель рядом с центром; есть ступени.",
+          "transfer_accessible": false
+        },
+        {
+          "id": "phuket-2",
+          "name": "Демо «Пхукет: Семейный парк»",
+          "stars": 4,
+          "rating": 8.9,
+          "nightly_room_rub": 8375,
+          "max_occupancy": 4,
+          "max_adults_per_room": 2,
+          "children_allowed": true,
+          "pet_friendly": true,
+          "pet_fee_per_night_rub": 700,
+          "pet_max_kg": 15,
+          "accessible": true,
+          "meal": "breakfast",
+          "available_meals": [
+            "none",
+            "breakfast",
+            "half_board",
+            "all_inclusive"
+          ],
+          "refundable": true,
+          "free_cancellation_days_before": 7,
+          "check_in": "14:00",
+          "check_out": "12:00",
+          "transfer_minutes": 80,
+          "transfer_one_way_rub": 4500,
+          "transfer_capacity": 4,
+          "distance_to_center_km": 5,
+          "description": "Вымышленный семейный отель: доступный вход и адаптированный номер.",
+          "transfer_accessible": true
+        }
+      ]
+    }
+  ]
+}

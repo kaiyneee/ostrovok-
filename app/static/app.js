@@ -1,105 +1,384 @@
-const messagesEl = document.getElementById("messages");
-const form = document.getElementById("composer");
-const input = document.getElementById("input");
-const briefEl = document.getElementById("brief");
-const chipsEl = document.getElementById("assumptions");
+"use strict";
 
-let sessionId = null;
-try {
-  sessionId = localStorage.getItem("session_id");
-} catch (e) {
-  sessionId = null;
-}
-
+const $ = (id) => document.getElementById(id);
 const LABELS = {
-  origin: "Откуда",
-  destinations: "Куда",
-  date_from: "Заезд",
-  date_to: "Выезд",
-  month: "Месяц",
-  nights: "Ночей",
-  adults: "Взрослых",
-  children_ages: "Дети, лет",
-  pets: "Животные",
-  budget_total_rub: "Бюджет, ₽",
-  budget_level: "Уровень бюджета",
-  max_travel_hours: "В дороге, до ч",
-  wishes: "Пожелания",
+  origin: "Откуда", destinations: "Куда", date_from: "Заезд", date_to: "Выезд", month: "Месяц", exact_dates: "Точные даты заезда и выезда",
+  nights: "Ночей", adults: "Взрослых", children_ages: "Дети, лет", pets: "Животные", pet_details: "Питомцы",
+  budget_total_rub: "Общий бюджет", budget_level: "Уровень бюджета", max_travel_hours: "В дороге, до ч",
+  wishes: "Пожелания", direct_only: "Прямой маршрут", transport_mode: "Транспорт", refundable: "Возврат", meal: "Питание",
+  max_transfer_minutes: "Трансфер, до мин", warm_sea: "Тёплое море", accessible: "Доступная среда", rooms: "Номеров", children_count: "Детей"
 };
+const REQUEST_LABELS = { early_checkin: "Ранний заезд", early_check_in: "Ранний заезд", change_dates: "Изменение дат", transfer: "Трансфер", reminder: "Напоминание" };
+const REQUEST_HINTS = {
+  early_checkin: "Например: приезжаем в 09:00, хотим заселиться раньше.",
+  change_dates: "Например: перенести заезд и выезд на два дня позже.",
+  transfer: "Например: нужен трансфер от аэропорта, 2 взрослых и ребёнок.",
+  reminder: "Например: напомнить за сутки до выезда. В демо уведомление не отправляется."
+};
+const emptyState = () => ({ brief: {}, options: [], selected: null, booking: null, bookings: [], revision: 0, preferences: {} });
+let state = emptyState();
+let sessionId = null;
+let messages = [];
+let provider = null;
+let busy = false;
+let loaded = false;
+let showAllOptions = false;
+let showMoreOptions = false;
+let compareOpen = false;
+let consentKey = null;
+let requestType = null;
+let lastFailed = null;
+try { sessionId = localStorage.getItem("session_id"); } catch (_) { /* Работаем в текущей сессии без localStorage. */ }
+if (sessionId === "undefined" || sessionId === "null") sessionId = null;
 
-function addMessage(cls, text) {
-  const div = document.createElement("div");
-  div.className = `msg ${cls}`;
-  div.textContent = text;
-  messagesEl.appendChild(div);
-  messagesEl.scrollTop = messagesEl.scrollHeight;
-  return div;
+function node(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined && text !== null) el.textContent = String(text);
+  return el;
 }
-
-function isEmpty(v) {
-  return v === null || v === undefined || (Array.isArray(v) && v.length === 0);
+function money(value) {
+  if (value === null || value === undefined || value === "") return "Цена уточняется";
+  const amount = Number(value);
+  return Number.isFinite(amount) ? new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(amount) + " ₽" : "Цена уточняется";
 }
-
-function renderBrief(brief) {
-  briefEl.innerHTML = "";
-  let filled = 0;
-  for (const [key, label] of Object.entries(LABELS)) {
-    const v = brief[key];
-    if (isEmpty(v)) continue;
-    filled += 1;
-    const dt = document.createElement("dt");
-    dt.textContent = label;
-    const dd = document.createElement("dd");
-    dd.textContent = Array.isArray(v) ? v.join(", ") : String(v);
-    briefEl.append(dt, dd);
+function date(value, withTime = false) {
+  if (!value) return "Дата уточняется";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return String(value);
+  const local = String(value).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/);
+  if (withTime && local) {
+    const calendarDate = new Date(Date.UTC(Number(local[1]), Number(local[2]) - 1, Number(local[3])));
+    const label = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", timeZone: "UTC" }).format(calendarDate);
+    const offset = local[5] === "Z" ? "UTC" : local[5] ? "UTC" + local[5] : "местное время";
+    return label + ", " + local[4] + " (" + offset + ")";
   }
-  if (!filled) {
-    briefEl.innerHTML = '<dd class="empty">Пока пусто</dd>';
-  }
-
-  chipsEl.innerHTML = "";
-  for (const a of brief.assumptions || []) {
-    const chip = document.createElement("span");
-    chip.className = "chip";
-    chip.title = a.why;
-    chip.textContent = `${LABELS[a.field] || a.field}: ${a.value}`;
-    chipsEl.appendChild(chip);
-  }
+  return new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", timeZone: "UTC" }).format(parsed);
 }
-
-form.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const text = input.value.trim();
-  if (!text) return;
-  input.value = "";
-  addMessage("user", text);
-  const pending = addMessage("assistant pending", "Думаю…");
-
+function dateRange(from, to) { return from && to ? date(from) + " — " + date(to) : from ? "С " + date(from) : "Даты уточняются"; }
+function plural(number, forms) { const n = Math.abs(Number(number)) % 100, n1 = n % 10; return forms[n > 10 && n < 20 ? 2 : n1 > 1 && n1 < 5 ? 1 : n1 === 1 ? 0 : 2]; }
+function travellers(brief = state.brief || {}) {
+  const parts = [];
+  if (brief.adults) parts.push(brief.adults + " " + plural(brief.adults, ["взрослый", "взрослых", "взрослых"]));
+  const children = brief.children_count ?? (Array.isArray(brief.children_ages) ? brief.children_ages.length : 0);
+  if (children) parts.push(children + " " + plural(children, ["ребёнок", "ребёнка", "детей"]));
+  if (brief.pets && (!Array.isArray(brief.pets) || brief.pets.length)) parts.push("с питомцем");
+  return parts.join(" · ") || "Состав путешественников уточняется";
+}
+function isEmpty(value) { return value === null || value === undefined || value === "" || (Array.isArray(value) && !value.length); }
+function safeList(value) { return Array.isArray(value) ? value.filter((item) => typeof item === "string" && item.trim()) : []; }
+function duration(value) { return value != null && Number.isFinite(Number(value)) ? String(Number(value)).replace(".", ",") + " ч" : "Время уточняется"; }
+function transportLabel(value) { return ({ any: "Любой транспорт", flight: "Самолёт", plane: "Самолёт", air: "Самолёт", rail: "Поезд", train: "Поезд", bus: "Автобус", car: "Автомобиль", flight_direct: "Прямой перелёт", direct_flight: "Прямой перелёт" })[value] || value || "Транспорт"; }
+function mealLabel(value) { return ({ breakfast: "Завтрак", breakfast_included: "Завтрак включён", all_inclusive: "Всё включено", half_board: "Завтрак и ужин", full_board: "Полный пансион", room_only: "Без питания", none: "Без питания", BB: "Завтрак", HB: "Завтрак и ужин", FB: "Полный пансион", AI: "Всё включено" })[value] || value || "Питание уточняется"; }
+function weatherSource(weather, field) { return weather?.field_sources?.[field] || weather?.provenance?.[field] || {}; }
+function weatherYear(source) {
+  const from = String(source.coverage?.start_date || "").match(/^(\d{4})-/);
+  const to = String(source.coverage?.end_date || "").match(/^(\d{4})-/);
+  return from && to && from[1] === to[1] ? from[1] : "";
+}
+function temperature(value) { return typeof value === "number" && Number.isFinite(value) ? new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }).format(value) + " °C" : null; }
+function weatherFieldText(weather, field, includeName = true) {
+  const source = weatherSource(weather, field), value = temperature(weather?.[field]);
+  const name = includeName ? (field === "air" ? "Воздух: " : "Вода: ") : "";
+  if (value === null || source.kind === "no_data") return name + "нет данных";
+  if (source.kind === "real" && source.data_type === "historical_reanalysis") return name + value + " · реанализ" + (weatherYear(source) ? " " + weatherYear(source) : "") + ", не прогноз";
+  if (source.kind === "real") return name + value + " · открытые данные";
+  if (source.kind === "synthetic") return name + value + " · демооценка";
+  return name + value + " · источник не указан";
+}
+function safeWeatherUrl(value) {
+  if (typeof value !== "string") return null;
   try {
-    const res = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session_id: sessionId, message: text }),
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password && ["open-meteo.com", "archive-api.open-meteo.com"].includes(url.hostname) ? url.href : null;
+  } catch (_) { return null; }
+}
+function renderSelectedWeather(weather) {
+  let section = $("selected-weather");
+  if (!section) { section = node("section", "selected-weather"); section.id = "selected-weather"; $("timeline").after(section); }
+  section.replaceChildren(); section.hidden = !weather; if (!weather) return;
+  section.append(node("h3", "", "Погода · ориентир по сезону"));
+  const fields = node("div", "weather-fields");
+  ["air", "water"].forEach((field) => {
+    const source = weatherSource(weather, field), item = node("p", "weather-field" + (source.kind === "real" ? " weather-field-real" : ""));
+    item.append(node("span", "weather-field-label", field === "air" ? "Воздух" : "Вода"), node("strong", "", temperature(weather[field]) || "Нет данных"));
+    const origin = source.kind === "real" && source.data_type === "historical_reanalysis" ? "Исторический реанализ" + (weatherYear(source) ? " " + weatherYear(source) : "")
+      : source.kind === "real" ? "Открытые данные" : source.kind === "synthetic" ? "Демо · синтетическая оценка" : source.kind === "no_data" || weather[field] == null ? "Нет данных" : "Источник не указан";
+    item.append(node("span", "weather-origin", origin)); fields.append(item);
+  });
+  section.append(fields);
+  if (weather.label) section.append(node("p", "weather-description", weather.label));
+  const air = weatherSource(weather, "air"), href = safeWeatherUrl(air.url);
+  if (air.kind === "real") {
+    const attribution = node("div", "weather-source");
+    if (href) { const link = node("a", "", "Источник: " + (air.source || "Open-Meteo") + " ↗"); link.href = href; link.target = "_blank"; link.rel = "noopener noreferrer"; attribution.append(link); }
+    else attribution.append(node("span", "", "Источник: " + (air.source || "не указан")));
+    if (air.retrieved_at) { const retrieved = new Date(air.retrieved_at); if (!Number.isNaN(retrieved.getTime())) attribution.append(node("span", "", "Получено " + new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(retrieved))); }
+    section.append(attribution);
+    if (air.note) section.append(node("p", "weather-method-note", air.note));
+  }
+}
+function formatValue(key, value) {
+  if (isEmpty(value)) return "Не указано";
+  if (key === "budget_total_rub") return money(value);
+  if (key === "date_from" || key === "date_to") return date(value);
+  if (key === "meal") return mealLabel(value);
+  if (key === "transport_mode") return transportLabel(value);
+  if (key === "budget_level") return ({ low: "Экономный", mid: "Средний", high: "Высокий" })[value] || String(value);
+  if (key === "month" && Number(value) >= 1 && Number(value) <= 12) return new Intl.DateTimeFormat("ru-RU", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2026, Number(value) - 1, 1)));
+  if (key === "pets" && Array.isArray(value)) return value.map((v) => ({ dog: "Собака", cat: "Кошка" })[v] || v).join(", ");
+  if (key === "pet_details" && Array.isArray(value)) return value.map((pet) => ({ dog: "Собака", cat: "Кошка" })[pet.species] + (pet.weight_kg != null ? ", " + pet.weight_kg + " кг" : ", вес уточняется")).join("; ");
+  if (typeof value === "boolean") return value ? "Да" : "Нет";
+  if (Array.isArray(value)) return value.map((v) => typeof v === "object" ? JSON.stringify(v) : String(v)).join(", ");
+  if (typeof value === "object") return Object.entries(value).map(([k, v]) => (LABELS[k] || k) + ": " + String(v)).join(", ");
+  return String(value);
+}
+function button(label, className, onClick) { const el = node("button", className, label); el.type = "button"; el.addEventListener("click", onClick); return el; }
+function setView(view) {
+  $("workspace").dataset.mobileView = view;
+  ["chat", "trip"].forEach((name) => { $("tab-" + name).classList.toggle("active", view === name); if (view === name) $("tab-" + name).setAttribute("aria-current", "page"); else $("tab-" + name).removeAttribute("aria-current"); });
+  if (view === "chat") requestAnimationFrame(() => { if (messages.length) scrollChat(); else $("messages").scrollTop = 0; });
+}
+function scrollChat() { $("messages").scrollTop = $("messages").scrollHeight; }
+function scrollToSection(id) { setView("trip"); requestAnimationFrame(() => $(id).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })); }
+function compose(text) { if (busy) return; setView("chat"); $("input").value = text; $("input").focus(); resizeInput(); }
+function checkoutBlocked() { return Boolean(state.selected?.is_estimate || state.selected?.checkout_missing?.length); }
+function activeBooking() { return state.booking && (state.stage === "booked" || (!state.stage && (!state.selected || state.booking.quote_id === state.selected.id))) ? state.booking : null; }
+function hasBrief() { return Object.entries(state.brief).some(([key, value]) => !["direct_only", "transport_mode", "assumptions"].includes(key) && !isEmpty(value) && value !== false); }
+function updateCheckoutButton() { $("confirm-booking").disabled = busy || !state.selected || Boolean(activeBooking()) || checkoutBlocked() || !$("purchase-consent").checked; }
+function setBusy(value, label) {
+  busy = value;
+  $("request-progress").hidden = !value;
+  if (label) $("progress-label").textContent = label;
+  $("input").disabled = value; $("send").disabled = value;
+  document.querySelectorAll("[data-mutation], [data-prompt], [data-request], .quick-prompt, .select-option").forEach((el) => { el.disabled = value || (el.classList.contains("select-option") && el.dataset.optionId === state.selected?.id); });
+  $("edit-brief").disabled = value; $("change-selection").disabled = value;
+  $("purchase-consent").disabled = value || checkoutBlocked();
+  updateCheckoutButton(); $("composer").setAttribute("aria-busy", String(value));
+}
+function clearError() { $("error-box").hidden = true; lastFailed = null; }
+function showError(error, operation) {
+  lastFailed = operation;
+  const uncertain = operation?.kind === "action" && ["confirm_booking", "post_booking"].includes(operation.action) && (!error.status || error.status >= 500);
+  $("error-message").textContent = uncertain ? "Ответ не получен. Проверьте состояние поездки перед повторным действием: демозаказ или запрос мог сохраниться." : error.message || "Не удалось связаться с сервером. Попробуйте ещё раз.";
+  $("retry").textContent = uncertain || operation?.kind === "load" ? "Обновить состояние" : "Повторить";
+  $("error-box").hidden = false;
+}
+async function api(path, payload, timeout = 90000) {
+  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), timeout);
+  try {
+    const res = await fetch(path, { method: payload ? "POST" : "GET", credentials: "same-origin", signal: controller.signal, headers: payload ? { "Content-Type": "application/json" } : {}, ...(payload ? { body: JSON.stringify(payload) } : {}) });
+    let data;
+    try { data = await res.json(); } catch (_) { throw new Error("Сервер вернул непонятный ответ. Попробуйте обновить состояние."); }
+    if (!res.ok) { const detail = typeof data.message === "string" ? data.message : typeof data.error === "string" ? data.error : "Не удалось выполнить запрос."; const error = new Error(detail.slice(0, 350)); error.status = res.status; if (data.state) error.envelope = data; throw error; }
+    return data;
+  } catch (error) { if (error.name === "AbortError") throw new Error("Ответ занимает слишком много времени. Попробуйте ещё раз."); if (error instanceof TypeError) throw new Error("Не удалось связаться с сервером. Проверьте подключение."); throw error; }
+  finally { clearTimeout(timer); }
+}
+function statePath(path = "/api/state") { return path + (sessionId ? "?session_id=" + encodeURIComponent(sessionId) : ""); }
+function applyEnvelope(data, options = {}) {
+  if (!data || !data.state || typeof data.state !== "object") throw new Error("Сервер не прислал состояние поездки. Попробуйте обновить страницу.");
+  if (typeof data.session_id === "string" && data.session_id) { sessionId = data.session_id; try { localStorage.setItem("session_id", sessionId); } catch (_) { /* Продолжаем текущую сессию. */ } }
+  state = { ...emptyState(), ...data.state };
+  if (!state.brief || typeof state.brief !== "object") state.brief = {};
+  if (!Array.isArray(state.options)) state.options = [];
+  if (!Array.isArray(state.bookings)) state.bookings = [];
+  if (data.provider) provider = data.provider;
+  if (Array.isArray(data.messages)) {
+    const previous = messages;
+    messages = data.messages.filter((m) => ["user", "assistant"].includes(m.role) && typeof m.content === "string").map((m) => {
+      const tools = Array.isArray(m.tool_events) ? m.tool_events : previous.find((old) => old.role === m.role && old.content === m.content && old.tools)?.tools;
+      return { role: m.role, content: m.content, ...(tools ? { tools } : {}) };
     });
-    const data = await res.json();
-    sessionId = data.session_id;
-    try {
-      localStorage.setItem("session_id", sessionId);
-    } catch (err) {
-      // без localStorage просто не переживём перезагрузку страницы
+    if (typeof data.reply === "string" && data.reply && messages.at(-1)?.content !== data.reply) messages.push({ role: "assistant", content: data.reply });
+  } else if (typeof data.reply === "string" && data.reply) messages.push({ role: "assistant", content: data.reply });
+  const events = data.tool_events || (options.restoring ? state.tool_events : null);
+  if (Array.isArray(events) && events.length) { const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant"); if (lastAssistant) lastAssistant.tools = events; }
+  loaded = true; render(); if (options.scroll) scrollToSection(options.scroll);
+}
+async function loadState() {
+  if (busy) return; clearError(); setBusy(true, "Восстанавливаю поездку…");
+  try { applyEnvelope(await api(statePath()), { restoring: true }); } catch (error) { if (error.envelope) applyEnvelope(error.envelope); showError(error, { kind: "load" }); } finally { setBusy(false); }
+}
+async function sendChat(text, retry = false) {
+  if (busy || !text.trim()) return;
+  clearError(); const cleanText = text.trim(); if (!retry) messages.push({ role: "user", content: cleanText });
+  $("input").value = ""; resizeInput(); renderMessages(); setView("chat"); setBusy(true, "Готовлю ответ и обновляю план…");
+  try { showMoreOptions = false; applyEnvelope(await api("/api/chat", { session_id: sessionId, message: cleanText })); }
+  catch (error) { if (error.envelope) applyEnvelope(error.envelope); showError(error, { kind: "chat", text: cleanText }); }
+  finally { setBusy(false); $("input").focus({ preventScroll: true }); }
+}
+async function performAction(action, args = {}, options = {}) {
+  if (busy) return; clearError();
+  setBusy(true, ({ select: "Собираю выбранную поездку…", confirm_booking: "Сохраняю демозаказ…", post_booking: "Создаю демозапрос…", reset_trip: "Начинаю новую поездку…", forget_preferences: "Удаляю сохранённые предпочтения…" })[action] || "Обновляю поездку…");
+  try {
+    const data = await api("/api/action", { session_id: sessionId, action, args });
+    if (action === "reset_trip") { messages = []; showAllOptions = false; showMoreOptions = false; compareOpen = false; requestType = null; }
+    if (action === "select") showAllOptions = false;
+    if (action === "post_booking") { requestType = null; $("post-booking-form").hidden = true; $("request-details").value = ""; }
+    applyEnvelope(data, options);
+    if (action === "reset_trip") { setView("chat"); }
+  } catch (error) { if (error.envelope) applyEnvelope(error.envelope); showError(error, { kind: "action", action, args, options }); }
+  finally { setBusy(false); }
+}
+function renderProvider() {
+  $("provider-label").replaceChildren(node("span", "status-dot"), document.createTextNode(!provider ? "Проверяем подключение" : provider.configured ? "Модель подключена" : "Модель не подключена"));
+  $("provider-notice").hidden = Boolean(provider?.configured) || !loaded;
+  if (!provider?.configured) $("provider-notice").textContent = "Модель не подключена. Для работы диалога настройте API-ключ в окружении сервера и перезапустите его. В интерфейсе ключ не запрашивается и не хранится.";
+}
+function renderWelcome() {
+  const welcome = node("div", "message assistant welcome-message"), body = node("div", "message-body");
+  body.append(node("span", "welcome-wave", "✺"), node("h3", "", "Привет. Давайте придумаем вашу следующую поездку."), node("p", "", "Куда хочется, с кем и когда? Можно начать с идеи — детали уточним по ходу."));
+  const examples = node("div", "quick-prompts"), sampleDate = new Date(); sampleDate.setDate(sampleDate.getDate() + 21);
+  const when = sampleDate.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+  [
+    { icon: "☀", title: "К морю без лишних забот", caption: "Вдвоём · 5 ночей · до 160 000 ₽", message: `Хочу из Москвы к тёплому морю с ${when} на 5 ночей. Двое взрослых, общий бюджет 160000 рублей. Важны пляж и спокойный отдых.` },
+    { icon: "♧", title: "Каникулы с ребёнком", caption: "2 взрослых и ребёнок · до 180 000 ₽", message: `Подбери поездку из Москвы с ${when} на 6 ночей: двое взрослых и ребёнок 7 лет, общий бюджет 180000 рублей. Нужны море, завтрак и недолгая дорога.` },
+    { icon: "♡", title: "И собаку возьмём", caption: "Вдвоём с питомцем · до 120 000 ₽", message: `Хотим из Москвы в Сочи с ${when} на 4 ночи. Два взрослых и небольшая собака весом 5 кг. Нужен отель с животными, общий бюджет 120000 рублей.` }
+  ].forEach((sample) => { const prompt = button("", "quick-prompt", () => sendChat(sample.message)), label = node("span", "", sample.title); label.append(node("small", "", sample.caption)); prompt.append(node("span", "prompt-icon", sample.icon), label, node("span", "", "↗")); prompt.disabled = busy; examples.append(prompt); });
+  body.append(examples, node("small", "welcome-footnote", "Можно менять условия в разговоре. Мы покажем, как это влияет на варианты и цену.")); welcome.append(body); return welcome;
+}
+function renderMessages() {
+  $("messages").replaceChildren(); if (!messages.length) $("messages").append(renderWelcome());
+  messages.forEach((message) => {
+    const item = node("article", "message " + message.role); item.append(node("p", "message-label", message.role === "user" ? "Вы" : "Штурман"), node("div", "message-body", message.content));
+    if (message.tools?.length) {
+      const tools = message.tools.filter((t) => t && typeof t.label === "string"), trace = node("details", "tool-trace"); trace.append(node("summary", "", "Действия: " + tools.length)); const list = node("ul");
+      tools.forEach((tool) => { const li = node("li"); li.append(node("span", "", tool.label + (["error", "failed"].includes(tool.status) ? " · ошибка" : ""))); if (Number.isFinite(tool.duration_ms)) li.append(node("span", "tool-duration", tool.duration_ms < 1000 ? Math.round(tool.duration_ms) + " мс" : (tool.duration_ms / 1000).toFixed(1).replace(".", ",") + " с")); list.append(li); }); trace.append(list); item.append(trace);
     }
-    pending.className = "msg assistant";
-    pending.textContent = data.reply;
-    renderBrief(data.state.brief);
-  } catch (err) {
-    pending.className = "msg assistant error";
-    pending.textContent = "Сервер не ответил. Попробуйте ещё раз.";
-  }
-});
+    $("messages").append(item);
+  }); requestAnimationFrame(() => { if (messages.length) scrollChat(); else $("messages").scrollTop = 0; });
+}
+function briefItem(key, value) { const item = node("div", "brief-item"); item.append(node("dt", "", LABELS[key] || key), node("dd", "", formatValue(key, value))); return item; }
+function renderBrief() {
+  const brief = state.brief, main = ["origin", "destinations", "date_from", "date_to", "month", "nights", "adults", "children_ages", "pets", "pet_details", "budget_total_rub"], present = Object.keys(LABELS).filter((key) => !isEmpty(brief[key]) && (brief[key] !== false || key === "refundable") && !(key === "transport_mode" && brief[key] === "any"));
+  $("brief").replaceChildren(); main.filter((key) => present.includes(key)).forEach((key) => $("brief").append(briefItem(key, brief[key])));
+  const extra = present.filter((key) => !main.includes(key));
+  if (extra.length) { const details = node("details", "brief-more"), dl = node("dl"); details.append(node("summary", "", "Пожелания и ограничения · " + extra.length)); extra.forEach((key) => dl.append(briefItem(key, brief[key]))); details.append(dl); $("brief").append(details); }
+  $("brief-section").hidden = !hasBrief(); $("assumptions").replaceChildren();
+  (Array.isArray(brief.assumptions) ? brief.assumptions : []).forEach((assumption) => { const chip = node("details", "assumption"); chip.append(node("summary", "", "Предположение · " + (LABELS[assumption.field] || assumption.field || "Условие") + ": " + formatValue(assumption.field, assumption.value))); if (assumption.why) chip.append(node("p", "", assumption.why)); chip.append(button("Уточнить это условие ↗", "text-button", () => compose("Уточнение: " + (LABELS[assumption.field] || assumption.field) + " — "))); $("assumptions").append(chip); });
+}
+function appendFacts(list, icon, text) { const li = node("li"); li.append(node("span", "", icon), node("span", "", text)); list.append(li); }
+function shownOptions() {
+  const recommended = state.options.find((option) => option.id === state.recommendation?.option_id);
+  const ordered = recommended ? [recommended, ...state.options.filter((option) => option.id !== recommended.id)] : state.options;
+  return ordered.slice(0, showMoreOptions ? 6 : 3);
+}
+function renderOptions() {
+  const options = shownOptions(); $("options-section").hidden = !options.length || Boolean(activeBooking()) || (Boolean(state.selected) && !showAllOptions); $("options").replaceChildren();
+  options.forEach((option, index) => {
+    const recommended = option.id === state.recommendation?.option_id;
+    const hotel = option.hotel || {}, transport = option.transport || {}, dates = option.dates || {}, card = node("article", "option-card" + (state.selected?.id === option.id ? " is-selected" : "") + (recommended ? " is-recommended" : ""));
+    const visual = node("div", "option-visual"), overline = node("div", "option-overline"); overline.append(node("span", "", "Вариант 0" + (index + 1)));
+    const score = Number(option.fit_score); if (option.fit_score != null && Number.isFinite(score)) overline.append(node("span", "option-match", "Релевантность: " + Math.round(score)));
+    visual.append(overline, node("h3", "", option.destination || "Направление"), node("p", "option-country", option.country || "Демокаталог"));
+    if (recommended) visual.append(node("span", "recommendation-label", "✧ Совет Штурмана"));
+    const body = node("div", "option-body"); body.append(node("h4", "hotel-name", hotel.name || "Отель уточняется")); const rating = node("div", "hotel-rating");
+    if (hotel.rating) rating.append(node("span", "rating-number", hotel.rating)); if (hotel.stars) rating.append(node("span", "", "★".repeat(Math.max(0, Math.min(5, Number(hotel.stars) || 0))))); rating.append(node("span", "", mealLabel(hotel.meal))); body.append(rating);
+    if (recommended && state.recommendation.reason) body.append(node("p", "option-agent-note", state.recommendation.reason));
+    if (recommended && Number(state.recommendation.price_premium_rub) > 0) body.append(node("p", "option-premium", "+" + money(state.recommendation.price_premium_rub) + " к самому дешёвому варианту"));
+    const facts = node("ul", "option-facts"); appendFacts(facts, "↗", transportLabel(transport.mode) + " · " + duration(transport.duration_hours)); appendFacts(facts, "◷", dateRange(dates.check_in || hotel.check_in, dates.check_out || hotel.check_out)); appendFacts(facts, "↔", option.transfer ? "Трансфер " + (option.transfer.minutes ?? "—") + " мин" : "Трансфер уточняется"); body.append(facts);
+    if (option.weather) { appendFacts(facts, "☀", weatherFieldText(option.weather, "air")); appendFacts(facts, "≈", weatherFieldText(option.weather, "water")); }
+    const reasons = node("ul", "option-reasons"); safeList(option.reasons).slice(0, 3).forEach((reason) => reasons.append(node("li", "", reason))); body.append(reasons);
+    const limits = safeList(option.tradeoffs).concat(safeList(option.risks)); if (limits.length) { const details = node("details", "option-limits"), ul = node("ul"); details.append(node("summary", "", "Условия и ограничения")); limits.forEach((limit) => ul.append(node("li", "", limit))); details.append(ul); body.append(details); }
+    const bottom = node("div", "option-bottom"), price = node("div"); price.append(node("p", "option-price", money(option.total_rub)), node("p", "option-price-caption", option.is_estimate ? "Предварительно · условия уточняются" : "За всех · дорога, отель, трансфер"));
+    const select = button(state.selected?.id === option.id ? "Выбран ✓" : "Выбрать", "button button-primary select-option", () => performAction("select", { option_id: option.id }, { scroll: "selected-section" })); select.dataset.optionId = option.id;
+    if (state.selected?.id !== option.id) select.append(node("span", "", "→")); select.disabled = busy || state.selected?.id === option.id;
+    bottom.append(price, select); body.append(bottom); card.append(visual, body); $("options").append(card);
+  });
+  $("show-more-options").hidden = state.options.length <= 3; $("show-more-options").textContent = showMoreOptions ? "Показать только первые 3" : "Ещё варианты · " + (state.options.length - 3);
+  renderComparison(options);
+}
+function renderComparison(options) {
+  $("comparison").hidden = !compareOpen; $("compare-toggle").setAttribute("aria-expanded", String(compareOpen)); $("compare-toggle").textContent = compareOpen ? "Скрыть сравнение" : "Сравнить условия"; $("comparison").replaceChildren(); if (!compareOpen) return;
+  const table = node("table"), head = node("thead"), header = node("tr"), body = node("tbody"); header.append(node("th", "", "Условие")); options.forEach((o) => { const th = node("th", "", o.destination); th.scope = "col"; header.append(th); }); head.append(header);
+  [
+    ["За всю поездку", (o) => money(o.total_rub)], ["В дороге", (o) => duration(o.transport?.duration_hours)], ["Питание", (o) => mealLabel(o.hotel?.meal)],
+    ["Возврат отеля", (o) => typeof o.hotel?.refundable === "boolean" ? o.hotel.refundable ? "Есть условия возврата" : "Невозвратный тариф" : "Уточняется"],
+    ["С питомцем", (o) => typeof o.hotel?.pet_friendly === "boolean" ? o.hotel.pet_friendly ? "Разрешено · условия уточнить" : "Не разрешено" : "Уточняется"],
+    ["Трансфер", (o) => o.transfer ? o.transfer.minutes + " мин · " + money(o.transfer.total_rub) : "Уточняется"],
+    ["Воздух · сезонный ориентир", (o) => weatherFieldText(o.weather, "air", false)],
+    ["Вода · сезонный ориентир", (o) => weatherFieldText(o.weather, "water", false)]
+  ].forEach(([label, getter]) => { const row = node("tr"), th = node("th", "", label); th.scope = "row"; row.append(th); options.forEach((o) => row.append(node("td", "", getter(o)))); body.append(row); });
+  table.append(node("caption", "sr-only", "Сравнение вариантов поездки"), head, body); $("comparison").append(table);
+}
+function timelineItem(icon, title, detail, time) { const item = node("li", "timeline-item"), details = node("div", "timeline-details"); details.append(node("h3", "", title)); if (detail) details.append(node("p", "", detail)); if (time) details.append(node("span", "timeline-time", time)); item.append(node("span", "timeline-icon", icon), details); return item; }
+function renderSelected() {
+  const booking = activeBooking(), option = state.selected || booking?.option; $("selected-section").hidden = !option; if (!option) return;
+  const hotel = option.hotel || {}, transport = option.transport || {}, trip = booking?.trip || state.brief, dates = option.dates || {}, newKey = String(option.id) + ":" + String(state.revision);
+  if (consentKey !== newKey) { $("purchase-consent").checked = false; consentKey = newKey; }
+  $("selected-title").textContent = option.destination || "Ваша поездка"; $("selected-summary").textContent = (hotel.name || "Отель") + " · " + dateRange(dates.check_in || hotel.check_in, dates.check_out || hotel.check_out); $("change-selection").hidden = Boolean(booking);
+  $("timeline").replaceChildren();
+  $("timeline").append(timelineItem("↗", transportLabel(transport.mode) + ": " + (transport.origin || trip.origin || "Город отправления") + " → " + (option.destination || "место отдыха"), "Дорога туда · " + duration(transport.duration_hours), transport.departure ? date(transport.departure, true) + (transport.arrival ? " → " + date(transport.arrival, true) : "") : "Время отправления уточняется"));
+  if (option.transfer) $("timeline").append(timelineItem("↔", "Трансфер до отеля", option.transfer.minutes + " мин в дороге · " + money(option.transfer.total_rub), "Включён в общую стоимость"));
+  $("timeline").append(timelineItem("⌂", hotel.name || "Заселение в отель", mealLabel(hotel.meal) + (hotel.description ? " · " + hotel.description : ""), dateRange(dates.check_in || hotel.check_in, dates.check_out || hotel.check_out)));
+  if (transport.return_departure || transport.return_arrival) $("timeline").append(timelineItem("↙", "Обратная дорога", (option.destination || "Место отдыха") + " → " + (transport.origin || trip.origin || "домой"), date(transport.return_departure, true) + (transport.return_arrival ? " → " + date(transport.return_arrival, true) : "")));
+  renderSelectedWeather(option.weather);
+  $("travellers-summary").textContent = travellers(trip) + " · " + dateRange(dates.check_in || hotel.check_in, dates.check_out || hotel.check_out); $("price-breakdown").replaceChildren();
+  [["transport", "Дорога туда и обратно"], ["hotel", "Проживание в отеле"], ["transfer", "Трансфер"]].forEach(([key, label]) => { if (option.breakdown?.[key] != null) $("price-breakdown").append(node("dt", "", label), node("dd", "", money(option.breakdown[key]))); });
+  $("selected-total").textContent = money(option.total_rub); $("selected-conditions").replaceChildren();
+  const conditions = (hotel.cancellation ? [hotel.cancellation] : []).concat(safeList(option.tradeoffs), safeList(option.risks)); if (conditions.length) { $("selected-conditions").append(node("strong", "", "Учитывайте при выборе")); const list = node("ul"); conditions.forEach((text) => list.append(node("li", "", text))); $("selected-conditions").append(list); }
+  const missing = Array.isArray(option.checkout_missing) ? option.checkout_missing : []; $("checkout-missing").hidden = (!option.is_estimate && !missing.length) || Boolean(booking); $("checkout-missing").replaceChildren();
+  if (!$("checkout-missing").hidden) { $("checkout-missing").append(node("strong", "", "До демопокупки нужно уточнить")); const list = node("ul"); missing.forEach((field) => list.append(node("li", "", field === "pet_details" ? "Вид и вес каждого питомца" : LABELS[field] || String(field)))); if (!missing.length) list.append(node("li", "", "Это предварительный расчёт. Уточните даты и состав поездки.")); $("checkout-missing").append(list, button("Уточнить в диалоге ↗", "text-button", () => compose("Давай уточним недостающие условия для покупки: "))); }
+  $("checkout").hidden = Boolean(booking); $("purchase-consent").disabled = busy || checkoutBlocked(); updateCheckoutButton();
+}
+function renderBooking() {
+  const booking = activeBooking(); $("booking-section").hidden = !booking; if (!booking) { $("post-booking-form").hidden = true; return; }
+  $("booking-reference").textContent = booking.reference || "Демозаказ"; $("booking-summary").textContent = (booking.option?.destination || state.selected?.destination || "Поездка") + " · " + money(booking.total_rub) + " за всех · " + travellers(booking.trip || state.brief); $("booking-requests").replaceChildren();
+  (Array.isArray(booking.requests) ? booking.requests : []).forEach((request) => { const item = node("article", "booking-request"), header = node("div", "booking-request-header"); header.append(node("strong", "", REQUEST_LABELS[request.type] || "Демозапрос"), node("span", "request-status", ({ demo_pending: "Заявка создана · демо", pending: "Ожидает · демо", requested: "Создан · демо", demo_requested: "Создан · демо", created: "Создан · демо", demo_scheduled: "Сохранено · демо", demo_applied: "Изменено в демо" })[request.status] || "Сохранено · демо")); item.append(header, node("p", "", request.details || "Детали не указаны")); $("booking-requests").append(item); });
+  document.querySelectorAll("[data-request]").forEach((el) => el.classList.toggle("active", el.dataset.request === requestType));
+}
+function renderPreferences() {
+  const prefs = state.preferences, entries = Array.isArray(prefs) ? prefs.map((v) => ["", v]) : prefs && typeof prefs === "object" ? Object.entries(prefs).filter(([key, value]) => !isEmpty(value) && !["updated_at", "created_at", "session_id"].includes(key)) : [];
+  $("preferences").replaceChildren(); entries.slice(0, 10).forEach(([key, value]) => $("preferences").append(node("span", "preference-tag", (LABELS[key] ? LABELS[key] + ": " : "") + formatValue(key, value))));
+  $("preferences-description").textContent = entries.length ? "Эти предпочтения сохраняются между поездками в этой сессии." : "Сохраните предпочтения, чтобы учесть их в следующей поездке."; $("forget").hidden = !entries.length;
+  $("bookings-history").hidden = !state.bookings.length; $("bookings-count").textContent = state.bookings.length; $("bookings-list").replaceChildren();
+  [...state.bookings].reverse().forEach((booking) => { const item = node("div", "history-item"), details = node("div"); details.append(node("strong", "", booking.reference || "Демозаказ"), node("p", "", (booking.option?.destination || "Поездка") + " · " + dateRange(booking.option?.dates?.check_in || booking.option?.hotel?.check_in, booking.option?.dates?.check_out || booking.option?.hotel?.check_out))); item.append(details, node("strong", "", money(booking.total_rub))); $("bookings-list").append(item); });
+}
+function renderChanges() {
+  let summary = $("change-summary");
+  if (!summary) { summary = node("section", "change-summary card"); summary.id = "change-summary"; $("brief-section").after(summary); }
+  summary.replaceChildren(); const change = state.last_change; summary.hidden = !change || !Array.isArray(change.fields) || !change.fields.length; if (summary.hidden) return;
+  summary.append(node("strong", "", "План обновлён"));
+  change.fields.filter((field) => field.field !== "assumptions").slice(0, 5).forEach((field) => summary.append(node("p", "", (LABELS[field.field] || field.field) + ": " + formatValue(field.field, field.before) + " → " + formatValue(field.field, field.after))));
+  if (change.selection_reason) summary.append(node("p", "", change.selection_reason));
+  if (change.price?.delta_rub != null && Number.isFinite(Number(change.price.delta_rub))) summary.append(node("p", "change-price", "Стоимость: " + money(change.price.before_rub) + " → " + money(change.price.after_rub)));
+  else if (change.alternatives_from_rub != null) summary.append(node("p", "change-price", "Новые варианты от " + money(change.alternatives_from_rub)));
+}
+function renderBoard() {
+  const destinations = Array.isArray(state.brief.destinations) ? state.brief.destinations.join(", ") : state.brief.destinations;
+  const booking = activeBooking();
+  $("board-title").textContent = booking?.option?.destination || state.selected?.destination || destinations || (hasBrief() ? "Собираем вашу поездку" : "Пока только идея");
+  $("board-status").textContent = booking ? "Демозаказ сохранён" : state.selected ? "Вариант выбран" : state.options.length ? "Есть варианты" : "Начнём с пожеланий";
+  const step = booking ? 3 : state.selected ? 2 : state.options.length ? 1 : 0;
+  ["step-brief", "step-options", "step-trip", "step-booking"].forEach((id, index) => { $(id).classList.toggle("active", index === step); $(id).classList.toggle("done", index < step); if (index === step) $(id).setAttribute("aria-current", "step"); else $(id).removeAttribute("aria-current"); });
+  $("trip-count").hidden = !state.options.length && !booking; $("trip-count").textContent = booking ? "✓" : Math.min(state.options.length, 6); $("empty-state").hidden = Boolean(state.options.length || state.selected || booking); $("followups").hidden = !state.options.length || Boolean(booking);
+  renderBrief(); renderChanges(); renderOptions(); renderSelected(); renderBooking(); renderPreferences();
+}
+function render() { renderProvider(); renderMessages(); renderBoard(); }
+function resizeInput() { $("input").style.height = "auto"; $("input").style.height = Math.min(140, $("input").scrollHeight) + "px"; }
 
-input.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey) {
-    e.preventDefault();
-    form.requestSubmit();
-  }
+$("composer").addEventListener("submit", (event) => { event.preventDefault(); sendChat($("input").value); });
+$("input").addEventListener("keydown", (event) => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!busy && $("input").value.trim()) $("composer").requestSubmit(); } });
+$("input").addEventListener("input", resizeInput);
+$("tab-chat").addEventListener("click", () => setView("chat")); $("tab-trip").addEventListener("click", () => setView("trip")); $("view-trip").addEventListener("click", () => setView("trip"));
+$("dismiss-error").addEventListener("click", clearError);
+$("retry").addEventListener("click", () => { if (!lastFailed || busy) return; const operation = lastFailed; if (operation.kind === "load" || (operation.kind === "action" && ["confirm_booking", "post_booking"].includes(operation.action))) loadState(); else if (operation.kind === "chat") sendChat(operation.text, true); else performAction(operation.action, operation.args, operation.options); });
+$("new-trip").addEventListener("click", () => performAction("reset_trip")); $("edit-brief").addEventListener("click", () => compose("Хочу уточнить условия поездки: "));
+document.querySelectorAll("[data-prompt]").forEach((el) => el.addEventListener("click", () => sendChat(el.dataset.prompt)));
+$("remember").addEventListener("click", () => sendChat("Запомни мои предпочтения для следующих поездок. Сохрани устойчивые пожелания, но не даты и бюджет этой конкретной поездки.")); $("forget").addEventListener("click", () => performAction("forget_preferences"));
+$("compare-toggle").addEventListener("click", () => { compareOpen = !compareOpen; renderComparison(shownOptions()); }); $("show-more-options").addEventListener("click", () => { showMoreOptions = !showMoreOptions; renderOptions(); });
+$("change-selection").addEventListener("click", () => { showAllOptions = true; renderOptions(); scrollToSection("options-section"); });
+$("purchase-consent").addEventListener("change", updateCheckoutButton);
+$("confirm-booking").addEventListener("click", () => { if (!$("purchase-consent").checked || !state.selected || activeBooking() || busy || checkoutBlocked()) return; performAction("confirm_booking", { option_id: state.selected.id, revision: state.revision }, { scroll: "booking-section" }); });
+document.querySelectorAll("[data-request]").forEach((el) => el.addEventListener("click", () => { if (busy || !state.booking) return; requestType = el.dataset.request; $("request-title").textContent = REQUEST_LABELS[requestType] + ": детали запроса"; $("request-details").placeholder = REQUEST_HINTS[requestType]; $("request-details").value = ""; $("post-booking-form").hidden = false; renderBooking(); $("request-details").focus(); }));
+$("cancel-request").addEventListener("click", () => { requestType = null; $("post-booking-form").hidden = true; renderBooking(); });
+$("post-booking-form").addEventListener("submit", (event) => { event.preventDefault(); const details = $("request-details").value.trim(); if (requestType && details && !busy) performAction("post_booking", { type: requestType, details }, { scroll: "booking-section" }); });
+$("load-metrics").addEventListener("click", async () => {
+  const btn = $("load-metrics"); if (btn.disabled) return; btn.disabled = true; btn.textContent = "Загружаю метрики…";
+  try { const data = await api(statePath("/api/metrics"), undefined, 15000); $("metrics-output").textContent = JSON.stringify(data, null, 2); $("metrics-output").hidden = false; btn.textContent = "Обновить метрики"; }
+  catch (_) { $("metrics-output").textContent = "Метрики пока недоступны. Попробуйте позже."; $("metrics-output").hidden = false; btn.textContent = "Повторить загрузку"; }
+  finally { btn.disabled = false; }
 });
+render();
+loadState();

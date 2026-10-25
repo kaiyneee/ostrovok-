@@ -3,42 +3,45 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Штурман</title>
+  <meta name="theme-color" content="#f8f7f2">
+  <meta name="description" content="Штурман — соберите поездку, сравните варианты и оформите демозаказ в одном разговоре.">
+  <title>Штурман — от идеи до поездки</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <header class="top">
-    <div class="logo">Штурман</div>
-    <div class="hint">Опишите поездку своими словами, остальное соберём вместе</div>
+  <a class="skip-link" href="#input">Перейти к диалогу</a>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Штурман — главная"><span class="brand-mark" aria-hidden="true">↗</span><span>Штурман<span class="brand-caption">ваш попутчик в планировании</span></span></a>
+    <div class="topbar-actions"><span class="demo-badge"><span class="status-dot"></span> Демо · синтетические цены</span><button id="new-trip" class="button button-outline button-small" type="button" data-mutation><span aria-hidden="true">＋</span> Новая поездка</button></div>
   </header>
-
-  <main class="layout">
-    <section class="chat">
-      <div id="messages" class="messages"></div>
-      <form id="composer" class="composer">
-        <textarea id="input" rows="2" placeholder="Например: хочу к тёплому морю в ноябре, недорого, с ребёнком"></textarea>
-        <button type="submit">Отправить</button>
-      </form>
-    </section>
-
-    <aside class="plan">
-      <h2>План поездки</h2>
-      <div class="block">
-        <h3>Бриф</h3>
-        <dl id="brief" class="brief"><dd class="empty">Пока пусто</dd></dl>
-        <div id="assumptions" class="chips"></div>
-      </div>
-      <div class="block muted">
-        <h3>Варианты</h3>
-        <p>Появятся после подбора</p>
-      </div>
-      <div class="block muted">
-        <h3>Корзина</h3>
-        <p>Пусто</p>
-      </div>
-    </aside>
+  <main class="page">
+    <div class="page-heading"><div><p class="eyebrow">ХОРОШИЕ ПОЕЗДКИ НАЧИНАЮТСЯ С РАЗГОВОРА</p><h1>Куда хочется <span>сейчас?</span></h1></div><p class="heading-note">Расскажите о планах.<br>Соберём дорогу, отель и трансфер.</p></div>
+    <nav class="mobile-tabs" aria-label="Разделы поездки"><button id="tab-chat" type="button" class="mobile-tab active" aria-current="page">Диалог</button><button id="tab-trip" type="button" class="mobile-tab">Моя поездка <span id="trip-count" class="tab-count" hidden></span></button></nav>
+    <div id="workspace" class="workspace" data-mobile-view="chat">
+      <section class="chat-panel" aria-label="Диалог со Штурманом">
+        <div class="chat-header"><div class="agent-avatar" aria-hidden="true">↗</div><div class="agent-heading"><h2>Штурман</h2><p id="provider-label"><span class="status-dot"></span> Проверяем подключение</p></div><button id="view-trip" class="text-button mobile-only" type="button">План <span aria-hidden="true">↗</span></button></div>
+        <div id="provider-notice" class="provider-notice" role="status" hidden></div>
+        <div id="messages" class="messages" role="log" aria-live="polite" aria-relevant="additions" aria-label="Сообщения"></div>
+        <div id="request-progress" class="request-progress" role="status" hidden><span class="loading-dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="progress-label">Готовлю ответ…</span></div>
+        <div id="error-box" class="error-box" role="alert" hidden><p id="error-message"></p><button id="retry" type="button" class="text-button">Повторить</button><button id="dismiss-error" type="button" class="text-button">Закрыть</button></div>
+        <div id="followups" class="followups" aria-label="Быстрые изменения" hidden><button type="button" data-prompt="Сдвинь поездку на два дня позже, остальные условия сохрани.">На 2 дня позже</button><button type="button" data-prompt="Уменьши общий бюджет на 20%, остальные пожелания сохрани.">Бюджет −20%</button><button type="button" data-prompt="Мы едем с собакой. Нужен отель, где разрешено проживание с животными.">С собакой</button></div>
+        <form id="composer" class="composer"><label class="sr-only" for="input">Расскажите о поездке или измените условия</label><div class="composer-input"><textarea id="input" rows="2" maxlength="8000" placeholder="Например: к морю в ноябре, с ребёнком, до 150 000 ₽" required></textarea><button id="send" type="submit" class="send-button" aria-label="Отправить сообщение" title="Отправить"><span aria-hidden="true">↑</span></button></div><div class="composer-caption"><span>Enter — отправить · Shift + Enter — новая строка</span><span class="payment-note">Оплата имитируется</span></div></form>
+      </section>
+      <aside id="trip-board" class="trip-board" aria-label="План поездки">
+        <div class="board-header"><div><p class="eyebrow">ВАША ПОЕЗДКА</p><h2 id="board-title">Пока только идея</h2></div><span id="board-status" class="soft-badge">Начнём с пожеланий</span></div>
+        <ol class="journey-steps" aria-label="Этапы планирования"><li id="step-brief" class="active"><span>1</span>Пожелания</li><li id="step-options"><span>2</span>Варианты</li><li id="step-trip"><span>3</span>Маршрут</li><li id="step-booking"><span>4</span>Демозаказ</li></ol>
+        <section id="empty-state" class="empty-state card"><div class="travel-art" aria-hidden="true"><div class="art-sun"></div><div class="art-cloud cloud-one"></div><div class="art-cloud cloud-two"></div><div class="art-hill hill-back"></div><div class="art-hill hill-front"></div><div class="art-sea"></div><div class="art-path"></div><span class="art-plane">↗</span><span class="art-pin">◎</span><span class="art-stamp">ПОРА В ПУТЬ</span></div><div class="empty-content"><p class="eyebrow">ВСЯ ПОЕЗДКА В ОДНОМ МЕСТЕ</p><h2>От «хочется куда-нибудь»<br>до понятного плана.</h2><p>Сравните варианты, выберите свой и проверьте всю стоимость до демопокупки.</p></div><div class="empty-steps"><div><span>01</span><strong>Расскажите о себе</strong><p>Даты, компания и бюджет</p></div><div><span>02</span><strong>Сравните варианты</strong><p>Дорога + отель + трансфер</p></div><div><span>03</span><strong>Соберите поездку</strong><p>С понятной общей ценой</p></div></div></section>
+        <section id="brief-section" class="brief-section card" hidden><div class="section-header"><div><p class="eyebrow">01 · ПОЖЕЛАНИЯ</p><h2>Детали поездки</h2></div><button id="edit-brief" class="text-button" type="button">Уточнить <span aria-hidden="true">↗</span></button></div><dl id="brief" class="brief"></dl><div id="assumptions" class="assumptions"></div></section>
+        <section id="options-section" class="options-section" hidden><div class="section-header"><div><p class="eyebrow">02 · СРАВНИТЕ И ВЫБЕРИТЕ</p><h2>У каждого варианта свой плюс</h2></div><button id="compare-toggle" class="text-button" type="button" aria-expanded="false">Сравнить условия</button></div><p class="section-description">Демоценa за всю поездку и всех путешественников. Реальная доступность не проверяется.</p><div id="options" class="options-grid"></div><button id="show-more-options" class="text-button more-options" type="button" hidden>Показать ещё варианты</button><div id="comparison" class="comparison card" hidden></div></section>
+        <section id="selected-section" class="selected-section card" hidden><div class="section-header"><div><p class="eyebrow">03 · ВАШ МАРШРУТ</p><h2 id="selected-title"></h2></div><button id="change-selection" class="text-button" type="button">Другой вариант</button></div><p id="selected-summary" class="section-description"></p><ol id="timeline" class="timeline"></ol><div class="price-block"><div><h3>Вся поездка</h3><p id="travellers-summary"></p></div><dl id="price-breakdown" class="price-breakdown"></dl><div class="price-total"><span>Итого за всех</span><strong id="selected-total"></strong></div></div><div id="selected-conditions" class="selected-conditions"></div><div id="checkout-missing" class="checkout-missing" hidden></div><div id="checkout" class="checkout"><span class="payment-label"><span aria-hidden="true">◌</span> Оплата имитируется</span><p>Это демонстрация: настоящие билеты и бронирование не оформляются, деньги не списываются.</p><label class="consent"><input id="purchase-consent" type="checkbox"><span>Я проверил состав поездки и подтверждаю демопокупку</span></label><button id="confirm-booking" class="button button-primary" type="button" disabled>Подтвердить демопокупку <span aria-hidden="true">→</span></button></div></section>
+        <section id="booking-section" class="booking-section card" hidden><div class="booking-header"><span class="booking-check" aria-hidden="true">✓</span><div><p class="eyebrow">04 · ДЕМОЗАКАЗ СОХРАНЁН</p><h2 id="booking-reference"></h2></div><span class="soft-badge">Демонстрация</span></div><p id="booking-summary"></p><p class="booking-disclaimer">Реальные услуги не забронированы, деньги не списаны.</p><h3>После оформления тоже рядом</h3><p class="section-description">Создайте демозапрос. Изменения требуют отдельного подтверждения; уведомления не отправляются.</p><div class="post-booking-actions"><button type="button" data-request="early_checkin">Ранний заезд <span>↗</span></button><button type="button" data-request="change_dates">Изменить даты <span>↗</span></button><button type="button" data-request="transfer">Трансфер <span>↗</span></button><button type="button" data-request="reminder">Напоминание <span>↗</span></button></div><form id="post-booking-form" class="post-booking-form" hidden><label id="request-title" for="request-details"></label><textarea id="request-details" rows="3" maxlength="1500" required></textarea><div><button class="button button-primary button-small" type="submit" data-mutation>Создать демозапрос</button><button id="cancel-request" class="text-button" type="button">Отмена</button></div></form><div id="booking-requests" class="booking-requests"></div></section>
+        <section class="preferences-card card"><div class="preference-icon" aria-hidden="true">✧</div><div class="preference-content"><h3>Меньше повторяться</h3><p id="preferences-description">Сохраните предпочтения, чтобы учесть их в следующей поездке.</p><div id="preferences" class="preference-tags"></div><div class="preference-actions"><button id="remember" class="text-button" type="button" data-mutation>Запомнить предпочтения <span aria-hidden="true">↗</span></button><button id="forget" class="text-button text-muted" type="button" data-mutation hidden>Забыть предпочтения</button></div></div></section>
+        <details id="bookings-history" class="history card" hidden><summary>Мои демозаказы <span id="bookings-count"></span></summary><div id="bookings-list"></div></details>
+        <details id="metrics-panel" class="metrics-panel"><summary>Как работает демо <span aria-hidden="true">＋</span></summary><div class="metrics-content"><p>Модель помогает понять запрос. Цены и услуги берутся из синтетического каталога; внешнее бронирование и оплата не выполняются.</p><button id="load-metrics" class="text-button" type="button">Показать метрики сессии</button><pre id="metrics-output" hidden></pre></div></details>
+        <p class="board-footnote">Планируйте свободно. Проверяйте условия перед настоящей поездкой.</p>
+      </aside>
+    </div>
   </main>
-
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js" defer></script>
 </body>
 </html>
