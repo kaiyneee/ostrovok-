@@ -1,5 +1,5 @@
 PYTHON ?= python3
-.PHONY: up down logs check-llm test eval
+.PHONY: up down logs check-llm test eval encrypt-secrets
 
 up:
 	docker compose up --build -d
@@ -19,3 +19,7 @@ test:
 eval:
 	$(PYTHON) eval/run.py --offline
 	$(PYTHON) eval/hotels.py
+
+# age устанавливается только на машине подготовки сдачи, не в runtime приложения.
+encrypt-secrets:
+	age -r age1932fu7f70rwyfhaxflyfszz4gf6avxwc95wc0yjwm6zns9tspycqpgdnc0 -o secrets.env.age .env

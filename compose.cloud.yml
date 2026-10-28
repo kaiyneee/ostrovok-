@@ -3,9 +3,8 @@ name: shturman
 services:
   app:
     build: .
+    platform: linux/amd64
     env_file:
-      - path: .env.example
-        required: true
       - path: .env
         required: false
     volumes:

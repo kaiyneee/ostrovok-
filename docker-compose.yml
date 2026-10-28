@@ -1,12 +1,10 @@
 services:
   app:
     build: .
-    # platform: linux/amd64  # раскомментировать, если что-то не собирается на Apple Silicon
+    platform: linux/amd64
     ports:
       - "${APP_PORT:-8080}:8080"
     env_file:
-      - path: .env.example
-        required: true
       - path: .env
         required: false
     volumes:
