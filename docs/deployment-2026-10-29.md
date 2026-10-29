@@ -26,6 +26,8 @@ sudo docker compose -f compose.cloud.yml -f deploy/compose.shared.yml logs --tai
 
 Проверки адаптера: OAuth и список моделей — HTTP 200; реальный вызов инструмента `get_weather`; реальный запрос HTTP API на отель в Казани — HTTP 200, инструменты `update_brief`, `search_hotels`, `compare_hotels`, два предложения и ответ пользователю. В полном наборе 90 тестов успешны, один PostgreSQL-тест пропущен без тестовой БД.
 
+Релиз `82039e2` выложен в `/opt/shturman/releases/82039e2`, ссылка `current` переключена на него. Вызов инструмента GigaChat из работающего контейнера на Cloud.ru успешен. В публичном браузере проверены подбор двух отелей и продолжение диалога: даты 14–17 ноября перенесены на 16–19 ноября с сохранением длительности, гостей, бюджета и приоритета. После перезагрузки страницы ответ и карточки восстановились. Экран проверки: `deploy/qa/gigachat-cloudru-2026-10-29.jpg`. Контейнер healthy; страница Delphi побайтово совпадает с исходной.
+
 ## Совместная работа с Delphi
 
 В `/opt/delphi/current/deploy/Caddyfile` добавлен отдельный блок из `deploy/Caddyfile.shared`. В текущей Compose-конфигурации Delphi сохранены внешняя сеть `shturman_edge` для `web` и read-only mount Caddyfile. Конфигурация применена через `caddy reload`; остальные сервисы не перезапускались. Исходные файлы сохранены в `/opt/shturman/backups/proxy-20261029T055933Z`.
