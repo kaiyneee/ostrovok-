@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from .catalog import SyntheticCatalogProvider
 from .config import Settings, settings
-from .llm import OpenAICompatibleClient
+from .llm import model_client
 from .runtime import AgentRunner, ToolRegistry
 from .state import TripState
 from .travel import TOOL_DEFINITIONS, dispatch_tool
@@ -106,7 +106,7 @@ async def handle_message(state: TripState, text: str, *, client=None, provider=N
     state.history.append({"role": "user", "content": text})
     messages = [{"role": "system", "content": SYSTEM_PROMPT + "\nКонтекст: " + json.dumps(context, ensure_ascii=False)},
                 *conversation_window(state.history)]
-    runner = AgentRunner(client or OpenAICompatibleClient(config), max_steps=config.llm_max_steps,
+    runner = AgentRunner(client or model_client(config), max_steps=config.llm_max_steps,
                          session_budget_usd=config.llm_session_budget_usd)
     result = await runner.run(messages, make_registry(state, provider, hotel_provider), state.llm_usage)
     for execution in result.tool_results:

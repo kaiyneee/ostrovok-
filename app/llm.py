@@ -1,6 +1,7 @@
 """OpenAI-compatible model adapter. No domain or HTTP-server dependencies."""
 
 import httpx
+from functools import lru_cache
 
 from .config import Settings, settings
 from .contracts import Completion, ModelClient
@@ -24,7 +25,8 @@ class OpenAICompatibleClient:
             raise LLMNotConfigured("LLM_API_KEY не задан")
         payload = {
             "model": self.config.llm_model,
-            "messages": messages,
+            "messages": [{key: value for key, value in message.items() if key != "provider_state"}
+                         for message in messages],
             "max_tokens": self.config.llm_max_tokens,
         }
         if tools:
@@ -58,6 +60,14 @@ class OpenAICompatibleClient:
             raise LLMResponseError("Провайдер вернул некорректный ответ") from exc
 
 
+@lru_cache(maxsize=8)
+def model_client(config: Settings = settings) -> ModelClient:
+    if config.llm_provider == "gigachat":
+        from .gigachat import GigaChatClient
+        return GigaChatClient(config)
+    return OpenAICompatibleClient(config)
+
+
 async def chat(messages: list[dict], tools: list[dict] | None = None) -> dict:
     """Compatibility helper for the provider smoke check."""
-    return (await OpenAICompatibleClient().complete(messages, tools or [])).message
+    return (await model_client().complete(messages, tools or [])).message

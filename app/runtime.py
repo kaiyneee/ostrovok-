@@ -112,7 +112,7 @@ class AgentRunner:
                 return RunResult(reply, messages, events, dict(usage), "invalid_tool_call", tool_results)
             # Preserve opaque reasoning_details exactly across tool continuations.
             assistant = {key: copy.deepcopy(value) for key, value in message.items()
-                         if key in {"role", "content", "tool_calls", "reasoning", "reasoning_details"}}
+                         if key in {"role", "content", "tool_calls", "reasoning", "reasoning_details", "provider_state"}}
             assistant["role"] = "assistant"
             messages.append(assistant)
             if not calls:

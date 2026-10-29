@@ -49,6 +49,24 @@ docker compose up --build
 
 ## Конфигурация
 
+### GigaChat Freemium
+
+Поддерживается нативный API GigaChat с OAuth и пользовательскими функциями. Для бесплатного проекта физлица в Sber Studio задать в закрытом `.env`:
+
+```dotenv
+LLM_PROVIDER=gigachat
+LLM_BASE_URL=https://api.giga.chat/v1
+LLM_MODEL=GigaChat-3-Ultra
+LLM_API_KEY=ВАШ_AUTHORIZATION_KEY
+GIGACHAT_SCOPE=GIGACHAT_API_PERS
+LLM_INPUT_USD_PER_MILLION=0
+LLM_OUTPUT_USD_PER_MILLION=0
+```
+
+`LLM_API_KEY` в этом режиме — Authorization Key, используемый для получения access token. Адаптер обновляет токен автоматически, сохраняет контекст вызовов функций и выполняет запросы последовательно в пределах одного worker. Сертификат CA включён в приложение; TLS проверяется. Нулевые ставки дают оценку стоимости для бесплатного пакета, но не заменяют баланс и лимиты Studio. Реальная доступность Freemium определяется вашим проектом в [Sber Studio](https://developers.sber.ru/studio/).
+
+По умолчанию `LLM_PROVIDER=openai` сохраняет прежний OpenAI-совместимый адаптер. Дополнительные настройки GigaChat: `GIGACHAT_AUTH_URL`, `GIGACHAT_SCOPE`, `GIGACHAT_CA_BUNDLE_FILE`. Публичный файл `.env.example` по-прежнему содержит пустые значения.
+
 | Переменная | По умолчанию | Назначение |
 |---|---|---|
 | `LLM_BASE_URL` | `https://openrouter.ai/api/v1` | OpenAI-совместимый endpoint |
