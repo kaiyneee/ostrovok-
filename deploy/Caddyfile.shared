@@ -1,0 +1,9 @@
+# Append to the existing Caddyfile after checking that these hosts are unused.
+http://37.18.102.46, shturman.37.18.102.46.sslip.io {
+	encode zstd gzip
+	reverse_proxy shturman-hackathon-app:8080 {
+		transport http {
+			response_header_timeout 300s
+		}
+	}
+}

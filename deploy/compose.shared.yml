@@ -1,0 +1,16 @@
+# Use with: docker compose -f compose.cloud.yml -f deploy/compose.shared.yml ...
+# The existing Caddy proxy joins shturman_edge; no additional host ports are used.
+services:
+  app:
+    mem_limit: 512m
+    networks:
+      shared_proxy:
+        aliases:
+          - shturman-hackathon-app
+  proxy:
+    profiles: [standalone]
+
+networks:
+  shared_proxy:
+    external: true
+    name: shturman_edge
